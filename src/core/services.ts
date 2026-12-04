@@ -87,6 +87,7 @@ import { DecisionKindClassifier } from "./routing/decisionKindClassifier";
 import { startHomeRouting } from "./routing/homeRouting";
 import { reconcileModelNews } from "./routing/modelNews";
 import { PlacedWorkScores } from "./routing/placedWork";
+import { taskProjects } from "./routing/taskProjects";
 import { Runbooks } from "./runbooks/runbooks";
 import type { SecretBroker } from "./secrets/brokers";
 import { SIGNED_SECRET_REMOVALS } from "./secrets/fromAWindow";
@@ -589,8 +590,8 @@ export async function createServices(
     broadcastEvent,
     now: ticker.now,
     homePersonalSet,
-    // A task there binds the account the one account rule picks there.
-    selectors: () => homeRouting.selectors,
+    // A computer's accounts are read against each task's project (Use on).
+    projectOf: taskProjects(tasks),
   });
   homeRouting.attachComputerSignIns(deviceSignIns, placed.accountOf.bind(placed));
   /**
@@ -1269,6 +1270,7 @@ export async function createServices(
     saidSignIns: (deviceId) => deviceSignIns.lastSaid(deviceId),
     selectors: () => homeRouting.selectors,
     accountOf: (deviceId, taskId) => placed.accountOf(deviceId, taskId),
+    projectOf: (taskId) => accounts.projectOf(taskId),
     ticker,
     broadcastEvent,
   });
@@ -1483,6 +1485,12 @@ export async function createServices(
     auth,
     vault,
     setKeepGoingOnCredits: (...args) => setKeepGoingOnCredits(...args),
+    // Waiting work reads the new Use on at its next ready pass.
+    setUseOn: async (accountId, projects, deviceId) => {
+      if (deviceId) await deviceSignIns.setUseOn(deviceId, accountId, projects);
+      else vault.setUseOn(accountId, projects);
+      emit("inf:models:changed", { ok: true });
+    },
     claudeSignInEnded: claudeCards.signInEnded,
     redeemSavedReset: (accountId, options) => {
       if (!savedResets) throw new Error("Infinitary is still starting.");

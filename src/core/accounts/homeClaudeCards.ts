@@ -10,12 +10,11 @@ type HereDeps = Parameters<typeof startClaudeAccountCards>[0];
 type ThereDeps = Parameters<typeof startClaudeAccountCardsThere>[0];
 
 /**
- * The Claude accounts' own cards (docs/claude-client.md): the one sign-in
- * an account connected before the update is asked for, the move by itself
- * of work on a Claude account that ran out to a same-side one with room,
- * and the offer to move work that would cross between work and personal;
- * then the same moves and cards for each computer that runs work, from what
- * it last said.
+ * The Claude accounts' own cards (docs/claude-client.md): an older account's
+ * one sign-in, the move by itself off a Claude account that ran out, and the
+ * offer to move waiting work, each onto an account its project allows; then
+ * the same moves and cards for each computer that runs work, from what it
+ * last said.
  */
 export function startHomeClaudeCards({
   vault,
@@ -27,6 +26,7 @@ export function startHomeClaudeCards({
   saidSignIns,
   selectors,
   accountOf,
+  projectOf,
   ticker,
   broadcastEvent,
 }: {
@@ -39,6 +39,7 @@ export function startHomeClaudeCards({
   saidSignIns: ThereDeps["saidSignIns"];
   selectors: ThereDeps["selectors"];
   accountOf: ThereDeps["accountOf"];
+  projectOf: ThereDeps["projectOf"];
   ticker: HereDeps["ticker"] & ThereDeps["ticker"];
   broadcastEvent: (event: FmEvent) => void;
 }) {
@@ -72,6 +73,7 @@ export function startHomeClaudeCards({
     tasks,
     accountOf,
     servedModel,
+    projectOf,
     switchAccount: (taskId, key, ranOut) => supervisor.moves.switchAccount(taskId, key, ranOut),
     couldNotMove,
     cards: supervisor.cards.hostCards,
