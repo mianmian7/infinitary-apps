@@ -1,5 +1,5 @@
 ---
-source: cd208f6ae073b286
+source: c7469dda71b1fad0
 title: Suscripciones y asignación
 description: Cómo agregar tus suscripciones de IA, leer cuánto queda de la asignación de tu plan y qué hace tu tripulación cuando se agota.
 ---
@@ -17,6 +17,8 @@ Las gestionas en Configuración, en **Inteligencia**, en la lista **Suscripcione
 
 Puedes agregar más de una cuenta del mismo proveedor.
 Su botón dice entonces **Agregar otra cuenta de Codex**, por ejemplo.
+
+Cuando inicias sesión con otra cuenta aquí, su nueva fila pregunta una vez dónde usarla. Deja marcada la opción **Todos los proyectos** o elige **Proyectos seleccionados** y marca los que quieras.
 
 ## Ponerles nombre a tus cuentas {#name-your-accounts}
 
