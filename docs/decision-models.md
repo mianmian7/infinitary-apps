@@ -395,15 +395,17 @@ Hermetic tests use a stand-in System One server and fake account credentials, ne
 ### OpenRouter
 
 The address is `https://openrouter.ai/api/v1/systemone`, OpenRouter's System One equivalent of its alpha Decisions API.
-The Pi 1.5.0 catalog lists 33 decision models there from 14 makers, LiquidAI's d1 family and Respan's yes/no-only Span models among them, and Decisions offers all of them.
+The Pi 1.8.0 catalog lists 48 decision models there from 18 makers, LiquidAI's d1 family and Respan's yes/no-only Span models among them, and Decisions offers all of them.
 `INFINITARY_OPENROUTER_DECISIONS_BASE_URL` redirects only this classifier's request address inside Pi's request callback in unpackaged dev/e2e runs; packaged builds ignore it.
 
 ### OpenCode Go
 
 OpenCode Go serves decision models at `https://opencode.ai/inference/go/systemone/v1` under the same Go key as its chat models, and each call counts against the Go allowance at list price.
-Pi 1.5.0 lists none for its opencode-go provider, so `src/core/pi/openCodeGoDecisions.ts` wraps that provider the way Amazon Bedrock's is wrapped: it adds Jev 1.14 ($0.042 per million input tokens), GPT-6 Luna Decision and Gemini Decision 1 (each $0.10), as OpenCode's own model list names and prices them, and the System One call.
-A decision model Pi lists for opencode-go, from its bundled list or the pi.dev catalog, replaces the wrap's entry of the same id, and the wrap keeps adding the System One call until Pi's own provider can classify; it is deleted with the Pi update whose provider classifies.
-Their names carry the maker as Pi's catalogs write it (`TypeSafe: Jev 1.14`), and Decisions offers all three.
+Pi 1.8.0's opencode-go provider lists Jev 1.14 ($0.042 per million input tokens), GPT-6 Luna Decision and Gemini Decision 1 (each $0.10) and makes the System One call itself.
+`src/core/pi/openCodeGoDecisions.ts` wraps that provider the way Amazon Bedrock's is wrapped, adding the same three models and the call, but only for a provider that cannot classify; Pi 1.8.0's can, so the wrap returns it unchanged until the wrap is deleted.
+A decision model Pi lists for opencode-go, from its bundled list or the pi.dev catalog, replaces the wrap's entry of the same id.
+Pi 1.8.0 names them without their maker, so Decisions takes each one's maker from the wrap's name of the same id (`TypeSafe: Jev 1.14`).
+Decisions offers all three.
 `INFINITARY_OPENCODE_GO_DECISIONS_BASE_URL` redirects Go's decision address in unpackaged dev/e2e runs, and the e2e launcher points it at a closed port so no journey reaches OpenCode.
 
 ### Learned charge facts
