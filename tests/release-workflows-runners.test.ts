@@ -23,6 +23,9 @@ import {
 } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
+/** The fork's own build (FORK.md): GitHub's machines alone, outside the project's runner fleet. */
+const FORK_WORKFLOW = "fork-release.yml";
+
 // INF-2267: portable workflow contracts keep the integration cohort and its isolation;
 // native executable and bundle checks remain in the Mac-listed release-contract file.
 
@@ -408,6 +411,8 @@ describe("each Mac job's kind", () => {
     const macJobs: string[] = [];
     for (const file of readdirSync(join(root, ".github/workflows"))) {
       if (!file.endsWith(".yml")) continue;
+      // The fork's own build runs on GitHub's machines alone (FORK.md).
+      if (file === FORK_WORKFLOW) continue;
       for (const [id, job] of Object.entries(jobs(file))) {
         if (!job["runs-on"]) continue;
         // Each value of a one-key matrix, such as verify's lanes or the installer's chips.
@@ -691,8 +696,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
   const evaluate = (value: string, contexts: Record<string, unknown>) =>
     value.includes("${{") ? workflowValue(value, contexts) : value;
   const linux: string[] = [];
-  for (const file of readdirSync(join(root, ".github/workflows")).filter((name) =>
-    name.endsWith(".yml"),
+  for (const file of readdirSync(join(root, ".github/workflows")).filter(
+    (name) => name.endsWith(".yml") && name !== FORK_WORKFLOW,
   )) {
     const { jobs } = loadYamlFile(`.github/workflows/${file}`) as { jobs: Record<string, Job> };
     for (const [id, job] of Object.entries(jobs)) {

@@ -331,6 +331,9 @@ describe("every workflow", () => {
       }
     }
     expect(packaging.sort()).toEqual([
+      // The fork's own build (FORK.md), on GitHub's machines.
+      "fork-release.yml:linux",
+      "fork-release.yml:mac",
       "linux-packages.yml:build",
       "linux-packages.yml:build-arm64",
       "mac-installer.yml:build",

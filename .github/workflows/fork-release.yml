@@ -1,0 +1,222 @@
+name: fork-release
+
+# Fork-only build of the desktop app (FORK.md): the Mac universal zip, and the
+# Linux AppImage and Ubuntu package for x64 and arm64, from one commit. It is
+# separate from upstream's release.yml and ci.yml, which it never calls, so a
+# rebase onto upstream keeps both untouched. Every job runs on GitHub's own
+# machines: a fork has none of the project's.
+#
+# - workflow_dispatch: builds the selected ref and keeps the files on the run.
+# - a `v*-fork*` tag (e.g. `v0.8.16-fork.1`): builds that tag and publishes a
+#   GitHub release on this repository with every file and its SHA-256.
+#
+# Nothing here is signed with a Developer ID: the Mac app carries an ad-hoc
+# signature only (re-sign it on the Mac, FORK.md "Mac"), and the Linux files
+# are unsigned, as upstream's are.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version the files carry, X.Y.Z-fork.N (default - package.json's, with -fork.<run number>)
+        required: false
+        type: string
+      mac:
+        description: Also build the Mac universal zip
+        required: false
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*-fork*"
+
+concurrency:
+  group: fork-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          INPUT: ${{ inputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${INPUT:-}" ]]; then v="$INPUT"
+          elif [[ "$REF_TYPE" == tag && "$REF_NAME" == v*-fork* ]]; then v="${REF_NAME#v}"
+          else v="$(node -p 'require("./package.json").version')-fork.$RUN"
+          fi
+          if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+-fork(\.[0-9A-Za-z.-]+)?$ ]]; then
+            # A version without -fork would take upstream's updates over itself.
+            echo "::error title=Not a fork version::'$v' is not X.Y.Z-fork or X.Y.Z-fork.<label>" >&2
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Building $v"
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          # Built on arm64 itself: the load supervisor is compiled with the machine's own cc.
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - run: pnpm build
+        env:
+          INFINITARY_RELEASE_VERSION: ${{ env.VERSION }}
+      - uses: ./.github/actions/electron-builder-tools
+      - name: Package the AppImage and the Ubuntu package
+        run: |
+          set -euo pipefail
+          if [[ "$ARCH" == arm64 ]]; then
+            config=packaging/generated/electron-builder.linux-arm64.json
+            node scripts/fork/build-config.mjs linux-arm64 "$config"
+          else
+            config=electron-builder.linux.yml
+          fi
+          node .github/actions/electron-download/zips.mjs linux "$ARCH"
+          pnpm exec electron-builder --linux AppImage deb "--$ARCH" --config "$config" \
+            --publish never -c.extraMetadata.version="$VERSION" \
+            -c.electronDownload.cache="$electron_config_cache" -c.electronDownload.isVerifyChecksum=false
+      - name: Keep electron-builder's tools
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/electron-builder-tools
+        with:
+          save: 'true'
+      # The unpacked folder's sandbox helper is not setuid (an installed
+      # package's is, and the AppImage's launcher turns it off where it cannot
+      # start), so this check alone runs the program without Chromium's sandbox.
+      - name: Check the program runs here
+        env:
+          ELECTRON_DISABLE_SANDBOX: "1"
+        run: |
+          set -euo pipefail
+          unpacked="$(ls -d dist/linux-*unpacked | head -n 1)"
+          file "$unpacked/infinitary" "$unpacked/resources/load-bin/infinitary-load-supervisor"
+          "$unpacked/infinitary" work --help
+          "$unpacked/infinitary" work version | tee version.txt
+          grep -q "Infinitary $VERSION " version.txt
+      - name: Collect the files
+        run: |
+          set -euo pipefail
+          mkdir -p out-files
+          cp dist/*.AppImage dist/*.deb out-files/
+          (cd out-files && sha256sum * | tee "SHA256SUMS-linux-$ARCH")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out-files/
+          if-no-files-found: error
+          retention-days: 7
+
+  mac:
+    name: Mac universal
+    needs: version
+    if: github.event_name == 'push' || inputs.mac
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: ./.github/actions/electron-download
+        with:
+          zips: darwin-arm64 darwin-x64
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          INFINITARY_RELEASE_VERSION: ${{ env.VERSION }}
+      - uses: ./.github/actions/electron-builder-tools
+      # No Developer ID here (scripts/fork/build-config.mjs mac): a fresh
+      # ad-hoc signature covers the fuses' change so Apple silicon starts it.
+      - name: Package the universal zip
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          set -euo pipefail
+          node scripts/fork/build-config.mjs mac --version="$VERSION" --arch=universal --target=zip
+          node .github/actions/electron-download/zips.mjs darwin arm64 x64
+          pnpm exec electron-builder --mac --universal --publish never \
+            --config packaging/generated/electron-builder.mac-fork.json \
+            -c.electronDownload.isVerifyChecksum=false
+      - name: Keep electron-builder's tools
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/electron-builder-tools
+        with:
+          save: 'true'
+      - name: Collect the files
+        run: |
+          set -euo pipefail
+          mkdir -p out-files
+          cp dist/*.zip out-files/
+          (cd out-files && shasum -a 256 * | tee SHA256SUMS-mac)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mac-universal
+          path: out-files/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    needs: [version, linux, mac]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && contains(github.ref_name, '-fork')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: files
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cat files/SHA256SUMS-* > files/SHA256SUMS
+          rm files/SHA256SUMS-*
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" \
+            --title "Infinitary $VERSION (fork)" --prerelease \
+            --notes "Fork build of $GITHUB_SHA: Mac universal zip (ad-hoc signed), Linux x64 and arm64 AppImage and Ubuntu package. See FORK.md."
