@@ -113,8 +113,13 @@ export type AgyScenario = {
   mcpHttp?: boolean | "unadvertised";
   /** Whether it reopens a conversation with `session/resume`. */
   resume?: boolean;
-  /** `required` answers `session/new` with the protocol's sign-in error. */
-  auth?: "required";
+  /**
+   * `required` answers `session/new` with the protocol's sign-in error;
+   * `file` does unless its Gemini folder (`--gemini-dir`, or `~/.gemini`)
+   * holds `antigravity-cli/antigravity-oauth-token`, as the program keeps
+   * its sign-in on a Linux computer with no keyring.
+   */
+  auth?: "required" | "file";
   models?: { id: string; name: string }[];
   currentModel?: string;
   thoughtLevels?: string[];
@@ -597,7 +602,17 @@ async function handle(message: Message): Promise<void> {
       });
       return;
     case "session/new": {
-      if (scenario.auth === "required") {
+      if (
+        scenario.auth === "required" ||
+        (scenario.auth === "file" &&
+          !existsSync(
+            join(
+              geminiDir ?? join(process.env.HOME ?? "", ".gemini"),
+              "antigravity-cli",
+              "antigravity-oauth-token",
+            ),
+          ))
+      ) {
         send({ id: message.id, error: { code: -32000, message: "Authentication required" } });
         return;
       }

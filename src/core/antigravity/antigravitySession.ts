@@ -52,6 +52,7 @@ import {
 import { AcpToolServer } from "./acpToolServer";
 import { resolveAgyExecutable } from "./agyExecutable";
 import { AntigravityRecord } from "./antigravityRecord";
+import { linkFileSignIn } from "./fileSignIn";
 import { withoutKeptAnswers, withoutKeptWords } from "./seatOutsideWords";
 import { agyCut, agyFieldGuide, agyNotEnabled } from "./toolBudget";
 
@@ -657,12 +658,15 @@ export class AntigravitySession implements ModelSession {
     let launch = found;
     if (this.seat) {
       const seatHome = await this.writeSeatHome();
+      linkFileSignIn(seatHome, env);
       launch = {
         ...found,
         args: [...found.args, "--gemini-dir", seatHome, "--agent", ANTIGRAVITY_SEAT_AGENT],
       };
     } else {
-      launch = { ...found, args: [...found.args, "--gemini-dir", await this.crewHome()] };
+      const crewHome = await this.crewHome();
+      linkFileSignIn(crewHome, env);
+      launch = { ...found, args: [...found.args, "--gemini-dir", crewHome] };
     }
     const acp = new AcpConnection({ ...launch, cwd: this.spec.cwd, env }, (method, params) =>
       this.answerRequest(method, params),

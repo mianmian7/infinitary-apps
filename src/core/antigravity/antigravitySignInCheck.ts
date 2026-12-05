@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { ACP_AUTH_REQUIRED, AcpConnection, AcpError, isRecord } from "./acpConnection";
 import { modelChoiceOf, type OfferedModel } from "./acpReading";
+import { linkFileSignIn } from "./fileSignIn";
 
 /**
  * Whether the installed Antigravity is already signed in, asked of the
@@ -52,6 +53,7 @@ export async function checkSignIn(options: SignInCheckOptions): Promise<SignInCh
   } catch {
     return { signedIn: false, why: "other" };
   }
+  linkFileSignIn(folder, options.env);
   const acp = new AcpConnection(
     {
       command: options.program.command,
