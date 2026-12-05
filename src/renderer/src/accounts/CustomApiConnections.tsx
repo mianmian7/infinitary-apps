@@ -247,6 +247,7 @@ export function CustomConnection({
             <CustomReasoningStatus
               way={model.checked ? model.statedReasoning?.discovered : undefined}
               unseen={model.statedReasoning?.unseen}
+              stated={Boolean(model.reasoningProfile || model.statedReasoning)}
               reasonsOnItsOwn={model.reasonsOnItsOwn}
               checkedFind={model.checked && model.reasoningChoice === "find"}
             />

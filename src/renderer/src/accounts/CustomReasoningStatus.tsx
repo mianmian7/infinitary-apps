@@ -16,12 +16,15 @@ import { Badge } from "../design";
 export function CustomReasoningStatus({
   way,
   unseen,
+  stated,
   reasonsOnItsOwn,
   checkedFind,
 }: {
   way?: CustomReasoningWay;
   /** The way's levels were kept because the server accepted them, with no reply showing them. */
   unseen?: boolean;
+  /** A reasoning profile or stated reasoning sets how the model reasons, not what a check sent without one saw. */
+  stated?: boolean;
   reasonsOnItsOwn?: boolean;
   checkedFind?: boolean;
 }) {
@@ -34,7 +37,7 @@ export function CustomReasoningStatus({
           : m.accountsCustomApiReasoningFollows()}
       </Badge>
     );
-  if (reasonsOnItsOwn) return <Badge>{m.accountsCustomApiReasonsOnItsOwn()}</Badge>;
+  if (reasonsOnItsOwn) return stated ? null : <Badge>{m.accountsCustomApiReasonsOnItsOwn()}</Badge>;
   return checkedFind ? <Badge>{m.accountsCustomApiReasoningOff()}</Badge> : null;
 }
 
@@ -97,6 +100,7 @@ export function CustomReasoningPicker({
         <CustomReasoningStatus
           way={model.state === "ok" ? model.statedReasoning?.discovered : undefined}
           unseen={model.statedReasoning?.unseen}
+          stated={Boolean(model.reasoningProfile || model.statedReasoning)}
           reasonsOnItsOwn={model.reasonsOnItsOwn}
           checkedFind={model.state === "ok" && model.reasoningChoice === "find"}
         />

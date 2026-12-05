@@ -3,7 +3,7 @@
 // follows the reasoning level.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CustomReasoningStatus } from "./CustomReasoningStatus";
+import { CustomReasoningPicker, CustomReasoningStatus } from "./CustomReasoningStatus";
 
 describe("a checked custom model's reasoning tag", () => {
   it("names a level sent without visible reasoning, and a found way otherwise", () => {
@@ -13,5 +13,21 @@ describe("a checked custom model's reasoning tag", () => {
     expect(renderToStaticMarkup(<CustomReasoningStatus way="effort" />)).toContain(
       "Follows your reasoning level",
     );
+  });
+
+  it("says Reasons on its own only for a model whose reasoning no profile or statement sets", () => {
+    const picker = (line: { reasoningProfile?: string }) =>
+      renderToStaticMarkup(
+        <CustomReasoningPicker
+          name="Model"
+          model={{ id: "model", state: "ok", reasonsOnItsOwn: true, ...line }}
+          locked={false}
+          profiles={[]}
+          protocol="openai-completions"
+          onPick={() => {}}
+        />,
+      );
+    expect(picker({})).toContain("Reasons on its own");
+    expect(picker({ reasoningProfile: "qwen3" })).not.toContain("Reasons on its own");
   });
 });
