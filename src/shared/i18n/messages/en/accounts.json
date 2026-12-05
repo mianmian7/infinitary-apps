@@ -271,6 +271,7 @@
   "accountsCustomApiReasoningFor": "Reasoning profile for {name}",
   "accountsCustomApiReasoningOff": "Model's own · nothing sent",
   "accountsCustomApiReasoningSwitch": "Reasoning on at every level",
+  "accountsCustomApiReasoningUnseen": "Level sent · reasoning not shown",
   "accountsCustomApiReasoningWayChatTemplate": "Chat-template switch",
   "accountsCustomApiReasoningWayDeepSeek": "DeepSeek switch",
   "accountsCustomApiReasoningWayEffort": "Reasoning effort field",
