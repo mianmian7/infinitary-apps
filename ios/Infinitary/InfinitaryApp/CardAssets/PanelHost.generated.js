@@ -14090,6 +14090,33 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Allowance reader`;
   }
+  function accountsCustomApiReaderAddressHint() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عنوان رصيد المحور الخاص بك ضمن عنوان هذا الاتصال، ويستعلم عنه Infinitary بمفتاح هذا الاتصال. من دونه يبقى رصيده غير معروف.`;
+      case "de":
+        return `Die Kontingent-Adresse deines Hubs unter der Adresse dieser Verbindung, die Infinitary mit dem Schlüssel dieser Verbindung abfragt. Ohne sie bleibt ihr Kontingent unbekannt.`;
+      case "es":
+        return `La dirección de asignación de tu hub bajo la dirección de esta conexión, que Infinitary consulta con la clave de esta conexión. Sin ella, su asignación sigue siendo desconocida.`;
+      case "fr":
+        return `L’adresse d’allocation de ton hub sous l’adresse de cette connexion, qu’Infinitary interroge avec la clé de cette connexion. Sans elle, son allocation reste inconnue.`;
+      case "ja":
+        return `この接続のアドレス配下にあるハブの利用枠アドレスです。Infinitary はこの接続のキーで問い合わせます。設定しない場合、利用枠は不明のままです。`;
+      case "ko":
+        return `이 연결 주소 아래에 있는 허브의 한도 주소예요. Infinitary가 이 연결의 키로 물어봐요. 없으면 한도는 알 수 없는 상태로 남아요.`;
+      case "pt-BR":
+        return `O endereço de franquia do seu hub sob o endereço desta conexão, que o Infinitary consulta com a chave desta conexão. Sem ele, a franquia continua desconhecida.`;
+      case "zh-Hans":
+        return `此连接地址下的中转站额度地址，Infinitary 会用此连接的密钥查询。不设置时，其额度仍为未知。`;
+      case "zh-Hant":
+        return `這個連線地址下的中轉站額度位址，Infinitary 會用這個連線的金鑰查詢。不設定時，其額度仍為未知。`;
+      case "en-XA":
+        return `[Ýöûŕ ĥûƀ'š áļļöŵáñçé áððŕéšš ûñðéŕ ţĥîš çöññéçţîöñ'š áððŕéšš, ŵĥîçĥ Îñƒîñîţáŕý ŕéáðš ŵîţĥ ţĥîš çöññéçţîöñ'š ķéý. Ŵîţĥöûţ öñé, îţš áļļöŵáñçé šţáýš ûñķñöŵñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your hub's allowance address under this connection's address, which Infinitary reads with this connection's key. Without one, its allowance stays unknown.‬`;
+    }
+    return `Your hub's allowance address under this connection's address, which Infinitary reads with this connection's key. Without one, its allowance stays unknown.`;
+  }
   function accountsCustomApiReaderApproval() {
     switch (currentLanguage()) {
       case "ar":
@@ -150853,6 +150880,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     accountsCustomApiReaching,
     accountsCustomApiReadFailed,
     accountsCustomApiReader,
+    accountsCustomApiReaderAddressHint,
     accountsCustomApiReaderApproval,
     accountsCustomApiReaderHint,
     accountsCustomApiReady,
@@ -155746,6 +155774,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "accountsCustomApiReaching": [],
     "accountsCustomApiReadFailed": [],
     "accountsCustomApiReader": [],
+    "accountsCustomApiReaderAddressHint": [],
     "accountsCustomApiReaderApproval": [],
     "accountsCustomApiReaderHint": [],
     "accountsCustomApiReady": ["name"],

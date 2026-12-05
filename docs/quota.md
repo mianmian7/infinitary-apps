@@ -182,6 +182,21 @@ An allowance reader is a command the person gives the account that asks their hu
 - **Tests.**
   `allowanceReader.integration.test.ts` runs real commands and the home's allowance over a stand-in hub; `allowanceReader.property.test.ts` checks that a printed output is read as the windows it names or as no reading, and that a refusal on Claude Code access or a custom connection holds exactly when a reading taken after it shows a spent window, over seeded outputs and sequences.
 
+### A gateway's account list
+
+A reader, or a custom connection's allowance address (`docs/custom-api.md`, "An allowance address"), may print a subscription gateway's account list instead of a reading: the JSON array `magpie quota --json` prints, one entry per account, or the same list as `{"object":"list","data":[...]}` (`hubWindows` in `src/core/quota/hubQuotas.ts`):
+
+```json
+[{"provider":"codex","windows":[{"name":"7 days","remaining":72,"resetsAt":"2026-12-10T07:41:28Z"}]}]
+```
+
+- Each provider fills one model family's pool (`POOLS`): `codex`, `openai` and `chatgpt` GPT, `grok` and `xai` Grok, `claude` and `anthropic` Claude, `devin` Devin, `gemini` Gemini, and an Antigravity account's `Gemini` pool Gemini; any other provider or pool bounds nothing.
+- Each window becomes `model:<family>:<length>` (`model:gpt:7d`), its length read from its name, so it bounds only that family's models (`classifyProviderWindows`); its label is the pool's provider name and the length (`Codex · 7 days`, `Devin · 7 days`).
+- A pool's window is the mean share left across its accounts (`remaining`, else `100 - used`), resetting at the soonest reset still ahead.
+- An account turned off (`on` or `enabled` false), a window set aside (`aside`), and a window with no length in its name are skipped; a list that places no window, or more than 16, is no reading, never a zero.
+
+A model id matches a scope by its tokens, `/` included, and when two model scopes match, the one whose slug comes earliest in the id bounds it, then the most specific: `devin/claude-opus-5-5` reads `model:devin`, `claude-opus-5-5` reads `model:claude-opus` before `model:claude` (`modelScope` in `src/core/quota/catalog.ts`).
+
 ## Offering a reader
 
 The first mate offers, once per account, to have a crewmate write an account's allowance reader (INF-8894's approved plan, with the captain's offer answer: on the first refusal for the limit, and when asked about limits).

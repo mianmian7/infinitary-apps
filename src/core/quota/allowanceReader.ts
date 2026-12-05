@@ -5,6 +5,7 @@ import {
 } from "@shared/allowanceReader";
 import type { QuotaWindowView } from "@shared/quota";
 import { runBoundedCommand } from "../jobs/boundedCommand";
+import { hubWindows } from "./hubQuotas";
 import { buildWindow, SESSION_WINDOW_SECONDS, WEEKLY_WINDOW_SECONDS } from "./pace";
 import { claudeWindowLabel } from "./providers/claude";
 
@@ -57,6 +58,9 @@ function shortText(value: unknown, max: number): string | undefined {
  * Infinitary's own (`reader_1`, `reader_2`, ...) so it bounds the whole
  * account: an id such as `seven_day_x` or `overage_y` would otherwise take
  * a model's scope or bound nothing (`classifyProviderWindows`).
+ *
+ * A gateway's account list is a reading too, its windows scoped to the model
+ * families its accounts serve (`hubWindows`).
  */
 export function parseAllowanceReading(
   output: string,
@@ -68,6 +72,11 @@ export function parseAllowanceReading(
   } catch {
     return undefined;
   }
+  const hub = hubWindows(parsed, now);
+  if (hub)
+    return hub.length > MAX_WINDOWS
+      ? undefined
+      : { windows: hub.map((window) => ({ ...window, label: window.label.slice(0, MAX_LABEL) })) };
   const root = record(parsed);
   if (!root || !Array.isArray(root.windows) || root.windows.length > MAX_WINDOWS) return undefined;
   if (root.plan !== undefined && shortText(root.plan, MAX_LABEL) === undefined) return undefined;

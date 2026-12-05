@@ -26,6 +26,7 @@ import type { AppPaths } from "../paths";
 import type { AccountVault } from "../pi/accountVault";
 import { type AllowanceReaderRun, runAllowanceReader } from "../quota/allowanceReader";
 import { type ManagedAuth, type QuotaAccountRef, quotaEntryForPiProvider } from "../quota/auth";
+import { windowsForModels } from "../quota/catalog";
 import { managedFromClaudeStore } from "../quota/claudeAuthResolve";
 import { CreditsWatch } from "../quota/creditsSwitch";
 import {
@@ -266,7 +267,14 @@ export function ownAllowance(
     readerStarted += 1;
     const started = readerStarted;
     const at = now();
-    const run = runReader(command)
+    const run = vault
+      .readAllowanceAddress(accountId)
+      .then((check) => {
+        if (check) return check;
+        if (vault.allowanceReader(accountId) !== command)
+          return { ok: false as const, reason: "reader_failed" as const };
+        return runReader(command);
+      })
       .then((check): ReaderRead => {
         const read = { command, at, started, check };
         // A reading of a command the person changed or removed meanwhile is not kept.
@@ -299,10 +307,20 @@ export function ownAllowance(
     // A custom connection is listed only with a reader, whose reading is its row.
     const custom = customReaderOf(vault, accountId);
     if (custom) {
-      unread.set(
-        accountId,
-        readerOutcome(await readerRead(accountId, custom, asked?.allowPrompt === true)),
-      );
+      const read = await readerRead(accountId, custom, asked?.allowPrompt === true);
+      const providerId = vault.get(accountId)?.providerId ?? "";
+      // A gateway names every pool it has; the row keeps its own models' (`windowsForModels`).
+      const check = read.check.ok
+        ? {
+            ...read.check,
+            windows: windowsForModels(
+              providerId,
+              read.check.windows,
+              vault.customModelIds(accountId),
+            ),
+          }
+        : read.check;
+      unread.set(accountId, readerOutcome({ at: read.at, check }));
       return undefined;
     }
     const dir = claudeFolderOf(vault, accountId, claude.configDir);

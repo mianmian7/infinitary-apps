@@ -1,8 +1,14 @@
 import { isCustomApiProvider } from "@shared/customApi";
-import type { CatalogModelView, ModelsCatalogView, QuotaProviderView } from "@shared/quota";
+import type {
+  CatalogModelView,
+  ModelsCatalogView,
+  QuotaProviderView,
+  QuotaWindowView,
+} from "@shared/quota";
 import { allowanceProviderOf, answersOnCredits } from "@shared/quota";
 import {
   allowanceSpent,
+  classifyProviderWindows,
   compareSpendRank,
   providerScopes,
   type ScopeSignals,
@@ -75,43 +81,105 @@ export function heldReadingNote(heldReadingAt: number, nowMs: number): string {
   return `held reading, measured ${Math.max(0, Math.round((nowMs - heldReadingAt) / 60_000))}m ago`;
 }
 
-/**
- * Does a model-scoped quota window (a "model:<slug>" scope) apply to this
- * catalog model? Conservative on purpose: the slug's normalized tokens must
- * appear contiguously inside the model id's ("fable" in claude-fable-5;
- * "opus" in claude-opus-4-5). A vendor codename that matches nothing falls
- * back to the account-wide scope rather than a guessed narrowing.
- */
-export function scopeAppliesToModel(scope: string, modelId: string): boolean {
-  const slug = scope.replace(/^model:/, "");
-  const tokens = (value: string) =>
-    value.toLowerCase().replace(/[._:]/g, "-").split("-").filter(Boolean);
-  const slugTokens = tokens(slug);
-  const idTokens = tokens(modelId);
-  if (slugTokens.length === 0) return false;
+/** A model id's or a scope slug's tokens: `devin/claude-opus-5-5` is devin, claude, opus, 5, 5. */
+function scopeTokens(value: string): string[] {
+  return value
+    .toLowerCase()
+    .replace(/[._:/]/g, "-")
+    .split("-")
+    .filter(Boolean);
+}
+
+/** Where a "model:<slug>" scope's tokens first appear, contiguous, in a model id's; -1 when they do not. */
+function scopeStart(scope: string, modelId: string): number {
+  const slugTokens = scopeTokens(scope.replace(/^model:/, ""));
+  const idTokens = scopeTokens(modelId);
+  if (slugTokens.length === 0) return -1;
   outer: for (let start = 0; start <= idTokens.length - slugTokens.length; start++) {
     for (let offset = 0; offset < slugTokens.length; offset++) {
       if (idTokens[start + offset] !== slugTokens[offset]) continue outer;
     }
-    return true;
+    return start;
   }
-  return false;
+  return -1;
 }
 
+/**
+ * Does a model-scoped quota window (a "model:<slug>" scope) apply to this
+ * catalog model? Conservative on purpose: the slug's normalized tokens must
+ * appear contiguously inside the model id's ("fable" in claude-fable-5;
+ * "opus" in claude-opus-4-5; "devin" in devin/claude-opus-5-5). A vendor
+ * codename that matches nothing falls back to the account-wide scope rather
+ * than a guessed narrowing.
+ */
+export function scopeAppliesToModel(scope: string, modelId: string): boolean {
+  return scopeStart(scope, modelId) >= 0;
+}
+
+/**
+ * Of the model scopes that apply to `modelId`, the one whose slug comes
+ * earliest in its id, then the most specific (`model:devin` before
+ * `model:claude` for devin/claude-opus-5-5; `model:claude-opus` before
+ * `model:claude` for claude-opus-4-5).
+ */
+function bestModelScope<T extends { scope: string }>(
+  candidates: readonly T[],
+  modelId: string,
+): T | undefined {
+  let best: { candidate: T; start: number; size: number } | undefined;
+  for (const candidate of candidates) {
+    if (!candidate.scope.startsWith("model:")) continue;
+    const start = scopeStart(candidate.scope, modelId);
+    const size = scopeTokens(candidate.scope).length;
+    if (start >= 0 && (!best || start < best.start || (start === best.start && size > best.size)))
+      best = { candidate, start, size };
+  }
+  return best?.candidate;
+}
+
+/**
+ * A custom connection's reading held to its own models (docs/custom-api.md,
+ * "An allowance address"): a gateway names every pool it has, so only model
+ * scopes that actually bound at least one of this connection's models stay
+ * (by the same earliest-match rule `modelScope` uses), beside any
+ * account-wide windows. A connection with no models, or a reading that would
+ * keep no window, is kept whole.
+ */
+export function windowsForModels(
+  provider: string,
+  windows: QuotaWindowView[],
+  modelIds: readonly string[],
+): QuotaWindowView[] {
+  if (modelIds.length === 0) return windows;
+  const { scoped } = classifyProviderWindows(provider, windows);
+  const modelScopes = [...scoped.keys()]
+    .filter((scope) => scope.startsWith("model:"))
+    .map((scope) => ({ scope }));
+  const used = new Set(
+    modelIds
+      .map((id) => bestModelScope(modelScopes, id)?.scope)
+      .filter((scope): scope is string => scope !== undefined),
+  );
+  const foreign = new Set(
+    [...scoped].flatMap(([scope, list]) =>
+      scope.startsWith("model:") && !used.has(scope) ? list : [],
+    ),
+  );
+  const kept = windows.filter((window) => !foreign.has(window));
+  return kept.length > 0 ? kept : windows;
+}
+
+/**
+ * The scope that bounds a model on one row: the winning model scope
+ * (`bestModelScope`), else the account-wide scope.
+ */
 function modelScope(
   provider: QuotaProviderView,
   nowMs: number,
   modelId?: string,
 ): ScopeSignals | undefined {
   const view = providerScopes(provider, nowMs);
-  if (modelId) {
-    const match = view.scopes.find(
-      (candidate) =>
-        candidate.scope.startsWith("model:") && scopeAppliesToModel(candidate.scope, modelId),
-    );
-    if (match) return match;
-  }
-  return view.allModels;
+  return (modelId ? bestModelScope(view.scopes, modelId) : undefined) ?? view.allModels;
 }
 
 /** When the window holding a model's least headroom on one account row resets. */
@@ -304,15 +372,20 @@ export function buildModelsCatalog(
   const catalog: CatalogModelView[] = models.flatMap((model) => {
     const quotaId = allowanceRowProviderOf(model.provider);
     if (!quotaId) return [];
-    // A custom connection's model has a row only while its reader is set;
-    // without one it stays a model no allowance is read for (docs/routing.md).
-    if (isCustomApiProvider(quotaId) && !byQuotaId.has(quotaId)) return [];
+    const rows = byQuotaId.get(quotaId) ?? [];
+    // A custom connection's model has a row only while its reader is set, and
+    // is bounded only while a window of a fresh reading bounds it; otherwise it
+    // stays a model no allowance is read for (docs/routing.md).
+    if (
+      isCustomApiProvider(quotaId) &&
+      rows.every((row) => {
+        const read = routingRow(row, at);
+        return read !== undefined && modelScope(read, at, model.id) === undefined;
+      })
+    )
+      return [];
     // When a held reading was measured is a routing record's fact, not the catalog's.
-    const { heldReadingAt: _held, ...effective } = effectiveAcrossAccounts(
-      byQuotaId.get(quotaId) ?? [],
-      at,
-      model.id,
-    );
+    const { heldReadingAt: _held, ...effective } = effectiveAcrossAccounts(rows, at, model.id);
     return [
       {
         provider: quotaId,

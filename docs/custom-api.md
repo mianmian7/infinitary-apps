@@ -244,7 +244,7 @@ A home receiving a command from a view, and a work computer, must be on major 16
 ## An allowance reader
 
 A connection on **Connect with → Token command** may also have an **Allowance reader**: a command that asks the hub how much allowance is left and prints one reading in the JSON Claude Code access's reader prints (`docs/quota.md`, "An allowance reader"; INF-8894's plan, part 2).
-The field sits under the token command, with the same See the JSON format link, and Save shows the whole reader beside the token command and approves both; the owner refuses a reader on a connection with no token command (`CustomApiAccountOwner.prepare`), and the form offers none there.
+The field sits under the token command, with the same See the JSON format link, and Save shows the whole reader beside the token command and approves both; the owner refuses a reader command on a connection with no token command (`CustomApiAccountOwner.prepare`), where the field takes only an allowance address (below).
 The reader is kept with the connection's input (`CustomApiInput.allowanceReader`, additive) and returned in its view for Edit; it is no part of a check (`credentialOf`), so changing or removing it asks again and checks no model, while a Save that changes it is not an unchanged Save (`namedLinesOf`).
 A Save that changes it reads that connection's allowance at once (`AccountVault.onAllowanceReaderChange`, `HomeQuota.readerChanged`), on the home and on a computer that runs work alike.
 It runs, and its reading becomes the connection's row, exactly as an access account's reader does: the same runner, limits, five-minute interval and outcomes, with the connection's own provider id as the row's provider (`ownAllowance`'s `accounts` and `resolve`).
@@ -256,6 +256,17 @@ A turn the connection's server refuses with a 429, which the transport translate
 An enabled connection on the home with a token command and no reader appears on the first mate's allowance line (`customTokenConnectionsWithoutReader` in `src/core/quota/homeQuota.ts`), so the first mate offers once to have a crewmate write its reader, and the crewmate's card button (`reader:<account id>` with `readerCommand`) opens Edit with its Allowance reader field filled in (`docs/quota.md`, "Offering a reader").
 A home receiving a reader from a view, and a work computer, must list `custom-allowance-reader` before a connection with a reader is forwarded to it (`src/shared/contract-changes/custom-allowance-reader.md`); an older one is refused with words that ask to update it there.
 `customAllowanceReader.integration.test.ts` runs a real reader, token command and transport against a stand-in gateway; `customApiKeptChecks.test.ts` checks, over seeded edits, that a reader-only change keeps every check.
+
+## An allowance address
+
+The Allowance reader field may hold the hub's quota address instead of a command, on any connection: an address under the connection's own, such as `https://gateway.example/v1/magpie/quotas` on `https://gateway.example/v1` (`allowanceAddressPath` in `src/core/pi/customApiTransport.ts`).
+Another origin, a path outside the base, a sign-in, a query, a fragment, or a segment that is not plain is no address, so on a connection with no token command the owner refuses it as it refuses a command; under a key the field is folded under the key, as the headers are, with the address hint (`CustomReaderField`'s `address`).
+Nothing runs on the computer: each read is one GET of that path through the connection's own transport, key, headers and certificates, to the destination the person already approved (`CustomApiAccountOwner.readAllowance`, the transport's `read:<path>` operation), on the reader's interval and with its outcomes and refusal hold.
+A read that times out is `reader_timeout`, an answer too large or not a reading `reader_unreadable`, and any other failure `reader_failed`.
+The answer is read as a reader's output, so it may be a reading or the gateway's account list (`docs/quota.md`, "A gateway's account list").
+
+A gateway answers every pool it has, so the connection's row keeps only the model windows that bound one of its own models and every account-wide window, or the whole reading when that would keep none (`windowsForModels` in `src/core/quota/catalog.ts`, applied in `ownAllowance`'s `resolve`).
+A model of the connection that no window of a fresh reading bounds joins no catalog row, so routing keeps it a model no allowance is read for (`buildModelsCatalog`).
 
 ## Checked reasoning and cache settings
 

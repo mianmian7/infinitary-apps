@@ -3,6 +3,7 @@ import { chmodSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { isIP } from "node:net";
 import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import type { AllowanceReaderCheck } from "@shared/allowanceReader";
 import {
   type CustomApiAddress,
   type CustomApiConnectInput,
@@ -22,6 +23,7 @@ import {
 import type { CustomFileDefinition, CustomHomeConnection } from "@shared/customApiFile";
 import { customCheckRetry, customChecksAtOnce, runCustomChecks } from "@shared/customCheckPool";
 import type { AccountRef } from "../accounts/accountBackend";
+import { parseAllowanceReading } from "../quota/allowanceReader";
 import {
   approvedCustomApiCertificates,
   reviewCustomApiCertificates,
@@ -57,6 +59,7 @@ import {
 import { customApiStream } from "./customApiStream";
 import { assertCustomTokenCommand } from "./customApiToken";
 import {
+  allowanceAddressPath,
   type CustomApiResolver,
   type CustomApiTransport,
   type CustomApiTransportOptions,
@@ -313,8 +316,14 @@ export class CustomApiAccountOwner {
       previous.baseUrl === input.baseUrl && previous.mode === input.mode;
     const previous = source?.input ?? original?.stored.input;
     if (input.tokenCommand && (input.key || input.noKey)) throw new CustomApiError("credential");
-    // An allowance reader runs under the approval its token command's Save gives.
-    if (input.allowanceReader && !input.tokenCommand) throw new CustomApiError("credential");
+    // An allowance reader runs under the approval its token command's Save gives;
+    // an allowance address runs nothing and asks only the approved destination.
+    if (
+      input.allowanceReader &&
+      !input.tokenCommand &&
+      !allowanceAddressPath(input.allowanceReader, input.baseUrl)
+    )
+      throw new CustomApiError("credential");
     if (!input.tokenCommand && !input.noKey && !input.key) {
       if (!previous || !sameAddress(previous)) throw new CustomApiError("credential");
       input.key = previous.key;
@@ -639,6 +648,45 @@ export class CustomApiAccountOwner {
   /** The saved connection's allowance reader, if its Save carried one. */
   allowanceReader(accountId: string): string | undefined {
     return this.live.get(accountId)?.stored.input.allowanceReader;
+  }
+  /** The ids of the models a saved connection serves. */
+  modelIds(accountId: string): string[] {
+    return this.live.get(accountId)?.stored.input.models.map((model) => model.id) ?? [];
+  }
+  /**
+   * Reads a saved connection's allowance address (docs/custom-api.md, "An
+   * allowance address"): one GET through the connection's own transport and
+   * credential, read as a reader's output. Nothing when its reader is no
+   * address, which then runs as a command.
+   */
+  async readAllowance(accountId: string): Promise<AllowanceReaderCheck | undefined> {
+    const live = this.live.get(accountId);
+    const reader = live?.stored.input.allowanceReader;
+    const path = live && reader && allowanceAddressPath(reader, live.stored.input.baseUrl);
+    if (!live || !path) return undefined;
+    if (live.closed || held(live)) return { ok: false, reason: "reader_failed" };
+    let transport: CustomApiTransport | undefined;
+    try {
+      transport = createCustomApiTransport(this.destination(live.stored), this.resolve);
+      const text = await (await transport.request(`read:${path}`)).text();
+      const reading = parseAllowanceReading(text, Date.now());
+      if (!reading) return { ok: false, reason: "reader_unreadable" };
+      transport.assertSafeOutput(reading);
+      return { ok: true, ...reading };
+    } catch (error) {
+      const category = error instanceof CustomApiError ? error.category : undefined;
+      return {
+        ok: false,
+        reason:
+          category === "timeout"
+            ? "reader_timeout"
+            : category === "oversized" || category === "malformed" || category === "incompatible"
+              ? "reader_unreadable"
+              : "reader_failed",
+      };
+    } finally {
+      transport?.close();
+    }
   }
   /**
    * A turn on a saved connection was refused with a 429 (`rate-limit`): its

@@ -37,6 +37,7 @@ import { CustomCheckedOnHome } from "./CustomCheckedOnHome";
 import { CustomListedModels } from "./CustomModelPicker";
 import { CustomModelPrice, type PriceText, priceText, typedCost } from "./CustomModelPrice";
 import {
+  CustomReaderAddress,
   CustomReaderApproval,
   CustomReaderField,
   useFocusReaderOnArrival,
@@ -548,7 +549,7 @@ export function CustomApiForm({
       key: auth === "command" ? "" : key,
       noKey: auth !== "command" && !key && !keySaved,
       ...(auth === "command" ? { tokenCommand: { command, refreshSeconds } } : {}),
-      ...(auth === "command" && reader.trim() ? { allowanceReader: reader.trim() } : {}),
+      ...(reader.trim() ? { allowanceReader: reader.trim() } : {}),
       headers: headers
         .filter((header) => header.name.trim() || header.value)
         .map(({ name, value, secret }) => ({ name: name.trim(), value, secret })),
@@ -1267,6 +1268,16 @@ export function CustomApiForm({
             </select>
           </div>
         </div>
+        {auth !== "command" && (
+          <CustomReaderAddress
+            id={id}
+            value={reader}
+            onChange={(value) => {
+              edited("reader");
+              setReader(value);
+            }}
+          />
+        )}
         <details
           className="fm-custom-headers"
           open={headersOpen}

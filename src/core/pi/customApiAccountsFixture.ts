@@ -65,6 +65,7 @@ export async function fixture() {
   let countTokens = false;
   let lengthWithoutUsage = false;
   let answer: string | string[] = "Synthetic work answer.";
+  let quotas: unknown;
   let hold: "check" | "work" | undefined;
   let reached: (() => void) | undefined;
   let releaseHeld: (() => void) | undefined;
@@ -84,6 +85,11 @@ export async function fixture() {
     if (status !== 200) {
       res.writeHead(status);
       res.end("opaque-synthetic-secret");
+      return;
+    }
+    if (req.method === "GET" && quotas !== undefined && req.url?.endsWith("/magpie/quotas")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(quotas));
       return;
     }
     if (req.method === "GET") {
@@ -260,6 +266,10 @@ export async function fixture() {
     },
     refuse: (code: number) => {
       status = code;
+    },
+    /** What a gateway's allowance address (`<base>/magpie/quotas`) answers. */
+    quotas: (value: unknown) => {
+      quotas = value;
     },
   };
 }

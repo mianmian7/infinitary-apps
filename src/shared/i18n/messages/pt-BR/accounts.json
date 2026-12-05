@@ -276,6 +276,7 @@
   "accountsCustomApiReaching": "Acessando o servidor…",
   "accountsCustomApiReadFailed": "Não foi possível ler esta conexão.",
   "accountsCustomApiReader": "Leitor de franquia",
+  "accountsCustomApiReaderAddressHint": "O endereço de franquia do seu hub sob o endereço desta conexão, que o Infinitary consulta com a chave desta conexão. Sem ele, a franquia continua desconhecida.",
   "accountsCustomApiReaderApproval": "Salvar também aprova este comando. O Infinitary o executa a cada cinco minutos para ler a franquia restante. Alterá-lo pede aprovação de novo e não verifica nenhum modelo.",
   "accountsCustomApiReaderHint": "Um comando que mostra em JSON quanto resta da franquia desta conexão. Sem ele, a franquia continua desconhecida.",
   "accountsCustomApiReady": "{name} está pronta",

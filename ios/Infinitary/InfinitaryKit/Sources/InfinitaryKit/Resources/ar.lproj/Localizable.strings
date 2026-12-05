@@ -258,6 +258,7 @@
 "accountsCustomApiReaching" = "جارٍ الوصول إلى الخادم…";
 "accountsCustomApiReadFailed" = "تعذّرت قراءة هذا الاتصال.";
 "accountsCustomApiReader" = "قارئ الرصيد";
+"accountsCustomApiReaderAddressHint" = "عنوان رصيد المحور الخاص بك ضمن عنوان هذا الاتصال، ويستعلم عنه Infinitary بمفتاح هذا الاتصال. من دونه يبقى رصيده غير معروف.";
 "accountsCustomApiReaderApproval" = "يوافق «حفظ» على هذا الأمر أيضًا. يشغّله Infinitary كل خمس دقائق لقراءة الرصيد المتبقي. تغييره يطلب الموافقة من جديد ولا يفحص أي نموذج.";
 "accountsCustomApiReaderHint" = "أمر يطبع بصيغة JSON مقدار الرصيد المتبقي لهذا الاتصال. من دونه يبقى رصيده غير معروف.";
 "accountsCustomApiReady" = "%1$@ جاهز";

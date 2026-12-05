@@ -262,3 +262,94 @@ describe("an allowance reader on a custom connection", () => {
     expect(run.vault.cutOff(account.id)).toBeUndefined();
   });
 });
+
+describe("an allowance address on a custom connection", () => {
+  const GATEWAY = [
+    { provider: "codex", windows: [{ name: "7 days", remaining: 72 }] },
+    { provider: "grok", windows: [{ name: "7 days", used: 60 }] },
+    { provider: "devin", windows: [{ name: "7 days", remaining: 49 }] },
+  ];
+  /** A connection on a key alone, serving a GPT and a Grok model, whose reader is its gateway's quota address. */
+  async function save(run: Awaited<ReturnType<typeof home>>, allowanceReader: string) {
+    const draft = run.vault.customPrepare({
+      ...input(run.api.baseUrl),
+      label: "Gateway",
+      models: [
+        { id: "gpt-6.1", context: 65536, output: 1024 },
+        { id: "grok-5", context: 65536, output: 1024 },
+      ],
+      allowanceReader,
+    });
+    for (const model of draft.models) await run.vault.customCheck(draft.draftId ?? "", model.id);
+    return run.vault.customSave(draft.draftId ?? "", false);
+  }
+  const left = (run: Awaited<ReturnType<typeof home>>, providerId: string) =>
+    Object.fromEntries(
+      (run.homeQuota.quota.latestModels()?.models ?? [])
+        .filter((model) => model.provider === providerId)
+        .map((model) => [model.id, model.effectivePercentRemaining]),
+    );
+
+  it("reads the gateway's account list through the connection's key, with no command, and keeps its own models' pools", async () => {
+    const run = await home();
+    run.api.quotas({ object: "list", data: GATEWAY });
+    const account = await save(run, `${run.api.baseUrl}/magpie/quotas`);
+    await vi.waitFor(() =>
+      expect(run.row(account.id)).toMatchObject({
+        status: "ok",
+        windows: [
+          { id: "model:gpt:7d", label: "Codex · 7 days", percentRemaining: 72 },
+          { id: "model:grok:7d", label: "Grok · 7 days", percentRemaining: 40 },
+        ],
+      }),
+    );
+    expect(run.row(account.id)?.windows).toHaveLength(2);
+    expect(left(run, account.providerId)).toEqual({ "gpt-6.1": 72, "grok-5": 40 });
+    expect(
+      run.api.requests
+        .filter((request) => request.path?.endsWith("/magpie/quotas"))
+        .map((request) => request.authorization),
+    ).toContain("Bearer opaque-synthetic-secret");
+    expect(run.runs()).toBe(0);
+  });
+
+  it("reads an answer that is not a reading as unreadable, never a zero", async () => {
+    const run = await home();
+    run.api.quotas("gateway is down");
+    const account = await save(run, `${run.api.baseUrl}/magpie/quotas`);
+    await vi.waitFor(() =>
+      expect(run.row(account.id)).toMatchObject({
+        status: "unavailable",
+        reason: "reader_unreadable",
+        windows: [],
+      }),
+    );
+  });
+
+  it("refuses a gateway answer that echoes the connection's key", async () => {
+    const run = await home();
+    const secret = input(run.api.baseUrl).key ?? "";
+    run.api.quotas({
+      windows: [{ id: "seven_day", label: secret, left_percent: 50 }],
+    });
+    const account = await save(run, `${run.api.baseUrl}/magpie/quotas`);
+    await vi.waitFor(() =>
+      expect(run.row(account.id)).toMatchObject({
+        status: "unavailable",
+        reason: "reader_unreadable",
+        windows: [],
+      }),
+    );
+  });
+
+  it("refuses, on a connection with no token command, an address that leaves the connection's own address", async () => {
+    const run = await home();
+    const other = new URL(run.api.baseUrl);
+    other.port = String(Number(other.port) + 1);
+    for (const reader of [`${other.href}/magpie/quotas`, `${run.api.baseUrl}/../quotas`]) {
+      expect(() =>
+        run.vault.customPrepare({ ...input(run.api.baseUrl), allowanceReader: reader }),
+      ).toThrow();
+    }
+  });
+});

@@ -80,7 +80,39 @@ export const CUSTOM_API_TURN_LIMITS: CustomApiReplyLimits = {
   replyBytes: 64 * MAX_BYTES,
 };
 
-type Operation = "models" | "chat/completions" | "responses" | "messages";
+/**
+ * `read:<path>` is a GET of a path below the base, read as the model list is:
+ * a custom connection's allowance address (`allowanceAddressPath`).
+ */
+type Operation = "models" | "chat/completions" | "responses" | "messages" | `read:${string}`;
+/** A path an allowance address may ask: plain segments below the base, never `.` or `..`. */
+const READ_PATH = /^[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*$/;
+function readablePath(path: string): boolean {
+  return READ_PATH.test(path) && !path.split("/").some((segment) => /^\.\.?$/.test(segment));
+}
+
+/**
+ * A custom connection's allowance address as a path below its base URL
+ * (docs/custom-api.md, "An allowance address"), or nothing when the reader is
+ * no such address: another origin, outside the base's path, or with a
+ * sign-in, a query, a fragment or a segment that is not plain.
+ */
+export function allowanceAddressPath(reader: string, baseUrl: string): string | undefined {
+  const url = URL.parse(reader.trim());
+  const base = URL.parse(baseUrl);
+  if (
+    !url ||
+    !base ||
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.origin !== base.origin
+  )
+    return undefined;
+  if (url.username || url.password || url.search || url.hash) return undefined;
+  const root = base.pathname.replace(/\/+$/, "");
+  if (!url.pathname.startsWith(`${root}/`)) return undefined;
+  const path = url.pathname.slice(root.length + 1);
+  return readablePath(path) ? path : undefined;
+}
 /** Anthropic's documented API version; the Messages request carries it, never the connection. */
 const ANTHROPIC_VERSION = "2023-06-01";
 export type CustomApiHeader = Readonly<{ name: string; value: string; secret: boolean }>;
@@ -221,10 +253,16 @@ export function createCustomApiTransport(
     requestKey = key,
   ): Promise<Response> {
     if (closed) throw new CustomApiError("closed");
-    if (!["models", "chat/completions", "responses", "messages"].includes(operation)) {
+    const path = operation.startsWith("read:") ? operation.slice("read:".length) : undefined;
+    const listing = operation === "models" || path !== undefined;
+    if (
+      path !== undefined
+        ? !readablePath(path)
+        : !["models", "chat/completions", "responses", "messages"].includes(operation)
+    ) {
       throw new CustomApiError("address");
     }
-    if ((operation === "models") !== (body === undefined)) throw new CustomApiError("malformed");
+    if (listing !== (body === undefined)) throw new CustomApiError("malformed");
     if (
       body !== undefined &&
       Buffer.byteLength(body) > customApiRequestBytes(context, pictureBytes)
@@ -234,7 +272,7 @@ export function createCustomApiTransport(
       throw new CustomApiError("context-limit");
     }
     if (signal?.aborted) throw new CustomApiError("cancelled");
-    const limits = operation === "models" ? LIST_LIMITS : generation;
+    const limits = listing ? LIST_LIMITS : generation;
     const releaseToken = requestKey === undefined ? undefined : token?.retain(requestKey);
 
     // Bounds start before DNS; cancellation/close also cuts off pending lookup.
@@ -281,12 +319,12 @@ export function createCustomApiTransport(
         else assertCustomApiAddresses(addresses, destination.mode);
         const address = addresses[0];
         if (!address) throw new CustomApiError("destination");
-        const url = new URL(`${destination.baseUrl}/${operation}`);
+        const url = new URL(`${destination.baseUrl}/${path ?? operation}`);
         const send = url.protocol === "https:" ? httpsRequest : httpRequest;
         req = send(
           url,
           {
-            method: operation === "models" ? "GET" : "POST",
+            method: listing ? "GET" : "POST",
             agent: false,
             // One checked address keeps an explicit family, which disables Node's
             // multi-address connect. Several go to that connect, which tries the
@@ -307,10 +345,10 @@ export function createCustomApiTransport(
             },
             headers: {
               ...extra,
-              ...(opencodeSession && session && operation !== "models"
+              ...(opencodeSession && session && !listing
                 ? { [OPENCODE_SESSION_HEADER]: session }
                 : {}),
-              Accept: operation === "models" ? "application/json" : "text/event-stream",
+              Accept: listing ? "application/json" : "text/event-stream",
               ...(options.anthropic
                 ? {
                     "anthropic-version": ANTHROPIC_VERSION,
@@ -340,7 +378,7 @@ export function createCustomApiTransport(
               // reading. A generation failure is read only far enough to tell
               // an overflow, which Pi compacts on, from any other server error,
               // and to keep a short excerpt of a refusal's reason.
-              if (category === "server" && operation !== "models") {
+              if (category === "server" && !listing) {
                 classifyServerError(reply, status, fail, heard, (text) => !echoes(text));
                 return;
               }
@@ -365,7 +403,7 @@ export function createCustomApiTransport(
               return;
             }
             const type = reply.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
-            if (type !== (operation === "models" ? "application/json" : "text/event-stream")) {
+            if (type !== (listing ? "application/json" : "text/event-stream")) {
               fail(new CustomApiError("malformed"));
               reply.destroy();
               return;

@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { AccountView } from "@shared/accounts";
 import { savedUseOn } from "@shared/accountUseOn";
+import type { AllowanceReaderCheck } from "@shared/allowanceReader";
 import {
   CUT_OFF_CLASSES,
   type CutOff,
@@ -524,7 +525,8 @@ export class AccountVault {
         await this.pi.custom.save(draftId, this.refFor(account), paused);
         account.label = label;
         this.saveRegistry();
-        if (this.pi.custom.allowanceReader(account.id) !== reader)
+        const nextReader = this.pi.custom.allowanceReader(account.id);
+        if (nextReader !== reader || nextReader !== undefined)
           for (const listener of this.readerListeners) queueMicrotask(() => listener(account.id));
         await this.status(account.id, { refresh: true });
         // Warm-up skipped the runtime while the models were unchecked; the
@@ -1370,6 +1372,20 @@ export class AccountVault {
     if (!account) return undefined;
     if (isCustomApiProvider(account.providerId)) return this.pi.custom.allowanceReader(accountId);
     return account.allowanceReader;
+  }
+  /**
+   * A custom connection's allowance address, read through its own transport
+   * (docs/custom-api.md, "An allowance address"); nothing when the account's
+   * reader is a command.
+   */
+  async readAllowanceAddress(accountId: string): Promise<AllowanceReaderCheck | undefined> {
+    const account = this.get(accountId);
+    if (!account || !isCustomApiProvider(account.providerId)) return undefined;
+    return this.pi.custom.readAllowance(accountId);
+  }
+  /** A custom connection's model ids; none for any other account. */
+  customModelIds(accountId: string): string[] {
+    return this.pi.custom.modelIds(accountId);
   }
 
   /** A custom connection's Save changed or removed its allowance reader. */

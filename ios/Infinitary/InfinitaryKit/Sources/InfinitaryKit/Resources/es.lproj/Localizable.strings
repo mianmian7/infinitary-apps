@@ -258,6 +258,7 @@
 "accountsCustomApiReaching" = "Conectando con el servidor…";
 "accountsCustomApiReadFailed" = "No se pudo leer esta conexión.";
 "accountsCustomApiReader" = "Lector de asignación";
+"accountsCustomApiReaderAddressHint" = "La dirección de asignación de tu hub bajo la dirección de esta conexión, que Infinitary consulta con la clave de esta conexión. Sin ella, su asignación sigue siendo desconocida.";
 "accountsCustomApiReaderApproval" = "Guardar también aprueba este comando. Infinitary lo ejecuta cada cinco minutos para leer la asignación restante. Cambiarlo vuelve a pedir aprobación y no comprueba ningún modelo.";
 "accountsCustomApiReaderHint" = "Un comando que muestra como JSON cuánta asignación le queda a esta conexión. Sin él, su asignación sigue siendo desconocida.";
 "accountsCustomApiReady" = "%1$@ está lista";

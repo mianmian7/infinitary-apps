@@ -1,7 +1,7 @@
 import { ALLOWANCE_READER_COMMAND_MAX } from "@shared/allowanceReader";
 import { currentLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { focusWithRing } from "../design/focus";
 import { readerFormatPage } from "../settings/AllowanceReaderSheet";
 import { FormInput } from "./FormInput";
@@ -31,17 +31,20 @@ export function useFocusReaderOnArrival(id: string, focus: boolean): void {
 
 /**
  * A custom connection's allowance reader, under its token command
- * (docs/custom-api.md, "An allowance reader"): the field, its hint and the
- * link to the JSON it prints.
+ * (docs/custom-api.md, "An allowance reader"), or its allowance address under
+ * its key ("An allowance address"): the field, its hint and the link to the
+ * JSON it prints.
  */
 export function CustomReaderField({
   id,
   value,
   onChange,
+  address = false,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
+  address?: boolean;
 }) {
   return (
     <>
@@ -58,7 +61,9 @@ export function CustomReaderField({
         data-custom-reader=""
         onChange={(event) => onChange(event.target.value)}
       />
-      <span className="fm-custom-hint">{m.accountsCustomApiReaderHint()}</span>
+      <span className="fm-custom-hint">
+        {address ? m.accountsCustomApiReaderAddressHint() : m.accountsCustomApiReaderHint()}
+      </span>
       <div>
         <button
           type="button"
@@ -84,5 +89,29 @@ export function CustomReaderApproval({ command }: { command: string }) {
       <p className="fm-custom-hint">{m.accountsCustomApiReaderApproval()}</p>
       <pre>{command}</pre>
     </div>
+  );
+}
+
+/**
+ * Under a key, the reader takes only the hub's allowance address (docs/custom-api.md,
+ * "An allowance address"), folded until it holds one, as the headers are.
+ */
+export function CustomReaderAddress(props: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(Boolean(props.value));
+  return (
+    <details
+      className="fm-custom-headers"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary data-custom-reader-address="">{m.accountsCustomApiReader()}</summary>
+      <div className="fm-custom-field">
+        <CustomReaderField {...props} address />
+      </div>
+    </details>
   );
 }

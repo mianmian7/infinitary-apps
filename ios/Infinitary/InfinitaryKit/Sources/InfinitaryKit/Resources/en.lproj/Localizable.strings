@@ -258,6 +258,7 @@
 "accountsCustomApiReaching" = "Reaching the server…";
 "accountsCustomApiReadFailed" = "Could not read this connection.";
 "accountsCustomApiReader" = "Allowance reader";
+"accountsCustomApiReaderAddressHint" = "Your hub's allowance address under this connection's address, which Infinitary reads with this connection's key. Without one, its allowance stays unknown.";
 "accountsCustomApiReaderApproval" = "Save also approves this command. Infinitary runs it every five minutes to read the allowance left. Changing it asks again and checks no model.";
 "accountsCustomApiReaderHint" = "A command that prints how much allowance this connection has left, as JSON. Without one, its allowance stays unknown.";
 "accountsCustomApiReady" = "%1$@ is ready";

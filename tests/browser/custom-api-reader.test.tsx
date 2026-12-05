@@ -105,6 +105,61 @@ test("a reader-only edit is typed under the token command, shown whole beside it
   }
 });
 
+test("a connection on a key takes its gateway's allowance address in the reader field, with the address hint", async () => {
+  const ADDRESS = "https://gateway.example/v1/magpie/quotas";
+  const { tokenCommand: _command, allowanceReader: _reader, ...rest } = SAVED;
+  const onKey: CustomApiView = { ...rest, baseUrl: "https://gateway.example/v1", keyPresent: true };
+  const bridge = fakeBridge({
+    "inf:accounts:custom:profiles": [],
+    "inf:accounts:custom:address": { destination: onKey.baseUrl, network: "public" },
+    "inf:accounts:custom:connect": (input: CustomApiConnectInput) => ({
+      view: {
+        ...onKey,
+        accountId: undefined,
+        draftId: "draft-gateway",
+        allowanceReader: input.allowanceReader,
+      },
+      listed: [{ id: "hub-model", context: 200_000, output: 4096 }],
+    }),
+    "inf:accounts:custom:save": () => ({ ...onKey, allowanceReader: ADDRESS }),
+    "inf:accounts:custom:cancel": { ok: true },
+  });
+  Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+  const mount = document.createElement("div");
+  document.body.append(mount);
+  const root = createRoot(mount);
+  let closed = false;
+  root.render(
+    <CustomApiForm
+      original={onKey}
+      onClose={() => {
+        closed = true;
+        root.render(null);
+      }}
+    />,
+  );
+  try {
+    await shown(".fm-custom-body");
+    // Folded until it holds an address, as the headers are.
+    expect(reader()?.checkVisibility()).toBe(false);
+    await userEvent.click(await shown("[data-custom-reader-address]"));
+    expect(reader()?.value).toBe("");
+    expect(reader()?.parentElement?.textContent).toContain(m.accountsCustomApiReaderAddressHint());
+    expect(approval()).toBeNull();
+
+    await userEvent.click(await shown("[data-custom-reader]"));
+    await userEvent.keyboard(ADDRESS);
+    await userEvent.click(button(mount, "Save"));
+    await expect.poll(() => closed).toBe(true);
+    const [sent] = bridge.requests("inf:accounts:custom:connect")[0] as [CustomApiConnectInput];
+    expect(sent.tokenCommand).toBeUndefined();
+    expect(sent.allowanceReader).toBe(ADDRESS);
+  } finally {
+    root.unmount();
+    mount.remove();
+  }
+});
+
 const ACCOUNT: AccountView = {
   id: "team-hub",
   providerId: "fm-custom-0123456789abcdef",

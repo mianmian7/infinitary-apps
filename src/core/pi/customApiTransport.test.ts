@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CustomApiError } from "./customApiPolicy";
 import {
+  allowanceAddressPath,
   CUSTOM_API_CHECK_LIMITS,
   CUSTOM_API_TURN_LIMITS,
   type CustomApiTransport,
@@ -764,5 +765,53 @@ describe("opt-in custom transport on actual sockets", () => {
     const pending = expect(client.request("models")).rejects.toMatchObject({ category: "timeout" });
     await vi.advanceTimersByTimeAsync(15_000);
     await pending;
+  });
+});
+
+describe("an allowance address (docs/custom-api.md)", () => {
+  it("is a plain path under the connection's own address, and nothing else", () => {
+    const base = "https://gateway.example/v1";
+    expect(allowanceAddressPath("https://gateway.example/v1/magpie/quotas", base)).toBe(
+      "magpie/quotas",
+    );
+    expect(allowanceAddressPath(" https://GATEWAY.example/v1/quotas ", base)).toBe("quotas");
+    for (const refused of [
+      "https://other.example/v1/magpie/quotas",
+      "http://gateway.example/v1/magpie/quotas",
+      "https://gateway.example:8443/v1/magpie/quotas",
+      "https://gateway.example/v2/magpie/quotas",
+      "https://gateway.example/v1x/quotas",
+      "https://gateway.example/v1",
+      "https://gateway.example/v1/",
+      "https://gateway.example/v1/../magpie/quotas",
+      "https://gateway.example/v1/%2e%2e/quotas",
+      "https://gateway.example/v1/magpie%20quotas",
+      "https://user:secret@gateway.example/v1/magpie/quotas",
+      "https://gateway.example/v1/magpie/quotas?account=a",
+      "https://gateway.example/v1/magpie/quotas#top",
+      "magpie quota --json",
+      "~/bin/hub-allowance",
+    ]) {
+      expect(allowanceAddressPath(refused, base), refused).toBeUndefined();
+    }
+  });
+
+  it("is asked with one GET of that path, with the connection's key, and no other path leaves", async () => {
+    const seen: string[] = [];
+    const base = await fixture((req, res) => {
+      seen.push(`${req.method} ${req.url} ${req.headers.authorization}`);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end("[]");
+    });
+    const client = transport(base, "opaque-synthetic-secret");
+    expect(await (await client.request("read:magpie/quotas")).json()).toEqual([]);
+    expect(seen).toEqual(["GET /proxy/v1/magpie/quotas Bearer opaque-synthetic-secret"]);
+    for (const path of ["", "../models", "magpie/../../models", "a//b", "quotas?all", "./x"]) {
+      await expect(client.request(`read:${path}`)).rejects.toMatchObject({ category: "address" });
+    }
+    await expect(client.request("read:quotas", "{}")).rejects.toMatchObject({
+      category: "malformed",
+    });
+    expect(seen).toHaveLength(1);
   });
 });

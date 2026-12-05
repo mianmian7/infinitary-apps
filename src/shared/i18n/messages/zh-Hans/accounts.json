@@ -270,6 +270,7 @@
   "accountsCustomApiReaching": "正在连接服务器…",
   "accountsCustomApiReadFailed": "无法读取此连接。",
   "accountsCustomApiReader": "额度读取器",
+  "accountsCustomApiReaderAddressHint": "此连接地址下的中转站额度地址，Infinitary 会用此连接的密钥查询。不设置时，其额度仍为未知。",
   "accountsCustomApiReaderApproval": "保存也会批准此命令。Infinitary 每五分钟运行一次，读取剩余额度。更改它会再次请求批准，但不检查任何模型。",
   "accountsCustomApiReaderHint": "一条命令，以 JSON 输出此连接剩余多少额度。不设置时，其额度仍为未知。",
   "accountsCustomApiReady": "{name} 已就绪",
