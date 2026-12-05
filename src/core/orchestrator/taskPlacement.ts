@@ -16,7 +16,7 @@ import {
 import { noNewWorkDayLine, noNewWorkWaitLine } from "@shared/deviceUpdateNudge";
 import { GITHUB_COM } from "@shared/forge";
 import { type Said, said, saidLine } from "@shared/i18n/said";
-import { offeringKey } from "@shared/modelSlots";
+import { offeringKey, type Slot } from "@shared/modelSlots";
 import {
   AUTOMATIC_COMPUTER,
   AUTOMATIC_WORD,
@@ -42,6 +42,7 @@ import type { PlacementRecord, TaskRuntime } from "./crewRuntime";
 import type { CrewmateComputers } from "./crewSession";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { routesNamed } from "./namedModel";
+import { decideHeld } from "./spentStarts";
 
 /** How long a project's next task waits for its computer before the feed says so again. */
 export const PLACED_WAIT_DAY_MS = 24 * 60 * 60 * 1000;
@@ -116,6 +117,8 @@ export type TaskPlacementHost = {
   dispatchQueuedTask(taskId: string): Promise<void>;
   /** The app is quitting: nothing more starts. */
   disposed(): boolean;
+  /** The captain's model for a computer and level a spent allowance stopped, while it holds (`SpentStarts.held`). */
+  heldModel(deviceId: string, bucket: Slot): string | undefined;
 };
 
 /**
@@ -206,7 +209,9 @@ export class TaskPlacement {
     }
     return router.inOrder(async () => {
       const options = await router.prepare({ ...route, ...(pool ? { pool } : {}) });
-      const routed = router.decide(taskId, prompt, shape, options);
+      const routed = decideHeld(router, taskId, prompt, shape, options, (bucket) =>
+        this.host.heldModel(machine ?? LOCAL_MACHINE_ID, bucket),
+      );
       // A review created after routing becomes visible before the next work read.
       publish?.(routed);
       return routed;
