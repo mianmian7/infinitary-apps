@@ -37,6 +37,7 @@ import {
   commandUsed,
   lingerStays,
   macAsk,
+  otherSystem,
   otherVersion,
   sandboxOff,
 } from "../helper/words";
@@ -192,6 +193,8 @@ function macUname(): string {
 
 /** What a stand-in Linux computer has, beyond `uname` saying Linux on x64 (`linuxTools`). */
 type LinuxStandIns = {
+  /** What `uname -m` answers, x86_64 unless said; its libraries are of that chip's kind. */
+  arch?: "x86_64" | "aarch64" | "riscv64";
   /** Whether this user may make a user namespace, which the AppImage's launcher probes; yes unless said. */
   namespaces?: boolean;
   /** The AppImage's libraries it lacks; none unless said. */
@@ -229,7 +232,8 @@ function linuxTools(has: LinuxStandIns): string {
     writeFileSync(join(bin, name), ["#!/bin/sh", ...lines, ""].join("\n"), { mode: 0o755 });
   const lacks = new Set(has.lacks ?? []);
   const record = (name: string) => shellWord(join(has.record, name));
-  tool("uname", ['if [ "$1" = -m ]; then echo x86_64; else echo Linux; fi']);
+  const arch = has.arch ?? "x86_64";
+  tool("uname", [`if [ "$1" = -m ]; then echo ${arch}; else echo Linux; fi`]);
   tool("unshare", [`exit ${has.namespaces === false ? 1 : 0}`]);
   tool("Xvfb", ["exit 0"]);
   tool("fusermount", ["exit 0"]);
@@ -237,7 +241,10 @@ function linuxTools(has: LinuxStandIns): string {
     .flat()
     .filter((library) => !lacks.has(library));
   tool("ldconfig", [
-    `printf '\\t%s (libc6,x86-64) => /lib/x86_64-linux-gnu/%s\\n' ${["libc.so.6", ...libraries]
+    `printf '\\t%s (${arch === "aarch64" ? "libc6,AArch64" : "libc6,x86-64"}) => /lib/${arch}-linux-gnu/%s\\n' ${[
+      "libc.so.6",
+      ...libraries,
+    ]
       .map((library) => `${library} ${library}`)
       .join(" ")}`,
   ]);
@@ -898,6 +905,64 @@ describe("the command run on a Linux computer", () => {
     expect(code).toBe(1);
     const install = `sudo apt-get install -y ${LINUX_NEEDS.libfuse.t64} ${LINUX_NEEDS.gbm.apt}`;
     expect(out).toBe([...commandNeeds("MacBook Pro", "", install), ""].join("\n"));
+    expect(at.fetched()).toBe(0);
+  });
+
+  it("on Linux arm64, names the libraries the arm64 AppImage lacks, as on x64", async () => {
+    const at = await home({
+      bundle: standInBundle(join(scratchDir("infinitary-command-x-"), "x")),
+    });
+    const invite = await at.invite();
+    const files = linuxFiles();
+    const { out, code } = await run(
+      joinCommand({ ...MAC, link: invite.link, linux: files.linux }),
+      "yes\n",
+      linuxTools({
+        arch: "aarch64",
+        lacks: ["libgbm.so.1"],
+        apt: { t64: true },
+        record: files.record,
+      }),
+    );
+    expect(code).toBe(1);
+    const install = `sudo apt-get install -y ${LINUX_NEEDS.gbm.apt}`;
+    expect(out).toBe([...commandNeeds("MacBook Pro", "", install), ""].join("\n"));
+    expect(at.fetched()).toBe(0);
+  });
+
+  it("on Linux arm64, joins with an Infinitary installed there and gets nothing", async () => {
+    const at = await home({
+      bundle: standInBundle(join(scratchDir("infinitary-command-x-"), "x")),
+    });
+    const invite = await at.invite();
+    const files = linuxFiles();
+    writeFileSync(files.linux.packageBin, packageProgram(VERSION, join(files.record, "joined")), {
+      mode: 0o755,
+    });
+    const { out, code } = await run(
+      joinCommand({ ...MAC, link: invite.link, linux: files.linux }),
+      "",
+      linuxTools({ arch: "aarch64", linger: "allowed", record: files.record }),
+    );
+    expect(code).toBe(0);
+    expect(out).toBe(["Joined (stand-in).", ...afterLogout(ME, true), ""].join("\n"));
+    expect(recorded(files.record, "joined")).toEqual(["work", "join", invite.link]);
+    expect(at.fetched()).toBe(0);
+  });
+
+  it("still stops at once on a Linux chip Infinitary is not built for", async () => {
+    const at = await home({
+      bundle: standInBundle(join(scratchDir("infinitary-command-x-"), "x")),
+    });
+    const invite = await at.invite();
+    const files = linuxFiles();
+    const { out, code } = await run(
+      joinCommand({ ...MAC, link: invite.link, linux: files.linux }),
+      "yes\n",
+      linuxTools({ arch: "riscv64", record: files.record }),
+    );
+    expect(code).toBe(1);
+    expect(out).toBe([...otherSystem(), ""].join("\n"));
     expect(at.fetched()).toBe(0);
   });
 

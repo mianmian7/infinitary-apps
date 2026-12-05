@@ -88,13 +88,18 @@ export function publishedAssetName(version: string, want: PublishedWant): string
     return `infinitary-${version}-linux-x86_64.AppImage`;
   if (want.kind === "deb" && want.system === "linux" && want.chip === "x64")
     return `infinitary-${version}-linux-amd64.deb`;
+  if (want.kind === "appimage" && want.system === "linux" && want.chip === "arm64")
+    return `infinitary-${version}-linux-arm64.AppImage`;
+  if (want.kind === "deb" && want.system === "linux" && want.chip === "arm64")
+    return `infinitary-${version}-linux-arm64.deb`;
   return null;
 }
 
-/** The name it is kept under here, the same at every version. */
+/** The name it is kept under here, the same at every version; an arm64 build beside the x64 one. */
 function keptName(want: PublishedWant): string {
-  if (want.kind === "appimage") return LINUX_APP_FILE;
-  if (want.kind === "deb") return "infinitary.deb";
+  const chip = want.system === "linux" && want.chip === "arm64" ? "arm64-" : "";
+  if (want.kind === "appimage") return `${chip}${LINUX_APP_FILE}`;
+  if (want.kind === "deb") return `${chip}infinitary.deb`;
   return "Infinitary.zip";
 }
 

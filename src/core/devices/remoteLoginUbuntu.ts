@@ -91,7 +91,7 @@ type UbuntuStep = {
 };
 
 /** What the look found there that the install reads. */
-type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string };
+type UbuntuLook = { user?: string; sudo?: SudoRight; pkg?: string; arch?: string };
 
 /**
  * An Ubuntu package that matches this computer's version there: `ready`, or
@@ -176,7 +176,7 @@ export class RemoteLoginUbuntu {
     );
     const linux = farSystemOf("Linux");
     if (!linux) return at.step.refuse("other-system", { name: at.name });
-    const build = await this.host.builds.for(linux, "x64", "deb");
+    const build = await this.host.builds.for(linux, linux.chips[look.arch ?? ""] ?? "x64", "deb");
     if ("refusal" in build) return at.step.refuse(build.refusal, { name: at.name });
     if (build.form === "bundle") return at.step.refuse("failed", { name: at.name });
     at.beforeRunning?.();

@@ -310,7 +310,7 @@ const INSTALL_CASES = Object.entries(INSTALL_LINES)
 
 /**
  * The other computer's side, in order: check it runs a system Firstmate runs
- * on - a Mac, or Linux on x64 where the AppImage would keep Chromium's
+ * on - a Mac, or Linux on x64 or arm64 where the AppImage would keep Chromium's
  * sandbox on - check the home answers with its key, ask, get
  * Firstmate for that system, unpack it, join with it. `$1` is the link, `$2`
  * this computer's name, `$3` its address, `$4` its host for the words, `$5`
@@ -349,8 +349,8 @@ const INSTALL_CASES = Object.entries(INSTALL_LINES)
  */
 const MAC_SCRIPT = [
   'L="$1"; N="$2"; A="$3"; H="$4"; P="$5"; C="$6"; D="$7"; S="$8"; E="$9"; V="${10}"; Q="${11}"; R="${12}"; O="${13}"; U="$(id -un)"; M="$(uname -m)"',
-  // Firstmate runs on a Mac, and on Linux with an x64 chip: any other computer stops here.
-  `case "$(uname -s)" in Darwin) K=/usr/bin/curl; W=macos; if [ "$M" = arm64 ]; then M=arm64; else M=x64; fi;; Linux) K="$(command -v curl)"; W=linux; case "$M" in x86_64|amd64) M=x64;; *) ${say(otherSystem())}; exit 1;; esac;; *) ${say(otherSystem())}; exit 1;; esac`,
+  // Firstmate runs on a Mac, and on Linux with an x64 or arm64 chip: any other computer stops here.
+  `case "$(uname -s)" in Darwin) K=/usr/bin/curl; W=macos; if [ "$M" = arm64 ]; then M=arm64; else M=x64; fi;; Linux) K="$(command -v curl)"; W=linux; case "$M" in x86_64|amd64) M=x64;; aarch64|arm64) M=arm64;; *) ${say(otherSystem())}; exit 1;; esac;; *) ${say(otherSystem())}; exit 1;; esac`,
   // Whether the account's programs keep running after it logs out.
   'lg() { loginctl show-user "$U" --property=Linger --value 2>/dev/null; }',
   // Joins with the program and words given, then the link. After a Linux

@@ -32,6 +32,12 @@ So a rebuild would only download Electron's headers to build nothing, and that d
 Its client, node-gyp, gives each of the server's IPv4 addresses a quarter of a second (Node's address-family autoselection), the IPv6 addresses fail at once on a machine with no IPv6 route, such as the PC's virtual machines, and it does not try again after a connection times out.
 `tests/linux-native-modules.test.ts` holds every production dependency with a `binding.gyp` to a Node-API build of its own for Linux x64 and arm64, since one built for a single Node's ABI would load in Node and fail in the packaged app, and checks that `electron-builder.linux.yml` keeps only the target chip's Linux glibc native files.
 
+### arm64
+
+Firstmate runs on Linux arm64 too: the look and the join command read `aarch64` and `arm64` as the arm64 chip (`LINUX.chips` in `src/core/devices/farSystems.ts`, the command's `uname -m` case in `src/core/devices/joinCommand.ts`), and what the AppImage needs is read from the dynamic linker's libraries of that chip's kind, `libc6,AArch64` (`LIBRARY_NEEDS`).
+Its AppImage and Ubuntu package go by electron-builder's arm64 names, `infinitary-<version>-linux-arm64.AppImage` and `.deb` (`publishedAssetName`), and the Ubuntu package an address setup sends is the one for the chip its look read.
+The fork builds them (`FORK.md`).
+
 ## The old program path
 
 Infinitary's packages take the place of `firstmate-3000`, the package of Firstmate 3000, the app's earlier name.

@@ -220,23 +220,27 @@ export const APPIMAGE_LIBRARIES: Readonly<Record<string, readonly string[]>> = {
   udev: ["libudev.so.1"],
 };
 
-/** How `ldconfig -p` starts each line of an x64 library: a tab, its name, then its kind. */
+/** How `ldconfig -p` starts each line of a library: a tab, its name, then its kind. */
 const TAB = "\t";
 
 /**
  * Prints `infinitary:needs=<need>` once for each need in `APPIMAGE_LIBRARIES`
- * with a library the dynamic linker's own list lacks. A list that cannot be
- * read, or holds no x64 C library, as on NixOS, says nothing.
+ * with a library the dynamic linker's own list lacks, of the kind this
+ * chip's AppImage loads (`LK`): `libc6,x86-64` on x64, `libc6,AArch64` on
+ * arm64. A list that cannot be read, or holds no C library of that kind, as
+ * on NixOS, says nothing.
  */
 const LIBRARY_NEEDS = [
   'L="$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null)"',
   'P=""',
+  // i18n-exempt: a shell line run there, never shown to a person.
+  'case "$(uname -m)" in aarch64|arm64) LK="libc6,AArch64" ;; *) LK="libc6,x86-64" ;; esac',
   'case "$L" in',
-  `  *"${TAB}libc.so.6 (libc6,x86-64"*)`,
+  `  *"${TAB}libc.so.6 ($LK"*)`,
   `    for n in ${Object.entries(APPIMAGE_LIBRARIES)
     .flatMap(([need, libraries]) => libraries.map((library) => `${need}=${library}`))
     .join(" ")}; do`,
-  `      case "$L" in *"${TAB}\${n#*=} (libc6,x86-64"*) continue ;; esac`,
+  `      case "$L" in *"${TAB}\${n#*=} ($LK"*) continue ;; esac`,
   `      case " $P " in *" \${n%%=*} "*) ;; *) P="$P \${n%%=*}"; printf 'infinitary:needs=%s\\n' "\${n%%=*}" ;; esac`,
   "    done",
   "    ;;",
@@ -341,8 +345,8 @@ export const MACOS: FarSystem = {
 export const LINUX: FarSystem = {
   system: "linux",
   uname: "Linux",
-  // Firstmate is published for Linux on x64 alone (docs/linux-packages.md).
-  chips: { x86_64: "x64", amd64: "x64" },
+  // Firstmate is built for Linux on x64 and arm64 (docs/linux-packages.md).
+  chips: { x86_64: "x64", amd64: "x64", aarch64: "arm64", arm64: "arm64" },
   published: "appimage",
   // Where Electron keeps a Linux user's data: XDG_CONFIG_HOME, else ~/.config.
   appData: 'A="${XDG_CONFIG_HOME:-$HOME/.config}"',

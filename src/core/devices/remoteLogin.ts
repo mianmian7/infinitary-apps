@@ -594,7 +594,8 @@ export class RemoteLogin {
           if (look.device !== deviceId) return step.refuse("another-computer");
           // Do not switch an AppImage worker to the package in this path.
           if (
-            farSystemOf(look.os)?.chips[look.arch ?? ""] !== "x64" ||
+            farSystemOf(look.os)?.system !== "linux" ||
+            !farSystemOf(look.os)?.chips[look.arch ?? ""] ||
             !ubuntuPackageRelease(look) ||
             !look.pkg ||
             look.keptAppImage
