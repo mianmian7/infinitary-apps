@@ -1,5 +1,5 @@
 ---
-source: 1697944468ddfaa0
+source: 901c266d2e99c587
 title: Aufgaben und Crewmitglieder
 description: Was eine Aufgabe ist, wie sie vom Backlog bis zu „Fertig“ wandert, wo du sie verfolgst und wie du das Crewmitglied lenkst, das sie bearbeitet.
 ---
@@ -163,6 +163,22 @@ Ein späterer Push behält beides, wenn seine Dateien gleich sind, etwa ein Push
 Die Angabe **Review** der Aufgabe lautet dann „gleiche Dateien wie diese Version“.
 Ein Push, der die Aufgabe auf den Stand ihres Hauptzweigs bringt, behält das Code-Review, wenn sich die Änderung selbst gleich liest, und der Prüfer beurteilt, ob der Nachweis noch gilt.
 Ein Push, der Dateien ändert, bekommt ein Review der Änderung, und das Crewmitglied führt die Prüfungen, die diese Änderung berührt, erneut aus.
+
+### Welches Modell das Review macht {#which-model-reviews}
+
+Ein unabhängiges Review läuft auf einem Modell eines anderen Anbieters als dem, der die Änderung erstellt hat, auf derselben Stufe, damit eine zweite Modellfamilie sie liest.
+Hat kein anderer Anbieter, bei dem du angemeldet bist, ein Modell auf dieser Stufe, läuft das Review beim Anbieter des Erstellers.
+
+Dein Kontingent ist die einzige Ausnahme.
+Wenn jedes Modell der anderen Anbieter auf dieser Stufe noch 10 % oder weniger hat oder Guthaben verbraucht, und der Anbieter des Erstellers dort ein Modell mit mehr als 10 % hat, bleibt das Review beim Anbieter des Erstellers.
+Ein Modell, dessen Kontingent noch nicht gelesen wurde, gilt als eines mit Spielraum.
+
+**Why this model** in der Aufgabe sagt, welches Modell das Review macht, und nennt das übergangene.
+
+Um das Modell selbst zu wählen, sag es deinem ersten Offizier:
+
+- „Mach das Review meiner Änderungen mit“ und den Namen des Modells: Dein erster Offizier behält das als dauerhafte Anweisung für spätere Reviews und nutzt sie, solange das Modell das Review übernehmen kann.
+- „Verschiebe“ den Schlüssel eines Reviews „auf“ ein Modell: Dein erster Offizier verschiebt dieses eine laufende Review.
 
 ## Vor dem Zusammenführen fragen {#asking-before-merging}
 

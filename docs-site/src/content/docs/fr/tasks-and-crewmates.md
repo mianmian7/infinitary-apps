@@ -1,5 +1,5 @@
 ---
-source: 1697944468ddfaa0
+source: 901c266d2e99c587
 title: Tâches et équipiers
 description: Ce qu’est une tâche, comment elle passe de la réserve à terminée, où la suivre et comment orienter l’équipier qui s’en charge.
 ---
@@ -163,6 +163,22 @@ Un envoi ultérieur garde les deux quand ses fichiers sont les mêmes, par exemp
 L'information **Revue** de la tâche indique alors « mêmes fichiers que cette version ».
 Un envoi qui met la tâche à jour avec sa branche principale garde la revue du code quand le changement lui-même se lit de la même façon, et le relecteur juge si la preuve tient toujours.
 Un envoi qui modifie des fichiers reçoit une revue de ce qui a changé, et le membre d'équipage relance les vérifications que ce changement touche.
+
+### Quel modèle fait la revue {#which-model-reviews}
+
+Une revue indépendante tourne sur un modèle d’un autre fournisseur que celui qui a construit le changement, au même niveau, pour qu’une autre famille de modèles le lise.
+Si aucun autre fournisseur auquel vous êtes connecté n’a de modèle à ce niveau, la revue tourne chez le fournisseur du constructeur.
+
+Votre allocation est la seule exception.
+Quand il reste 10 % ou moins à chaque modèle des autres fournisseurs à ce niveau, ou qu’il consomme des crédits, et que le fournisseur du constructeur y a un modèle avec plus de 10 % restant, la revue reste chez le fournisseur du constructeur.
+Un modèle dont l’allocation n’a pas encore été lue compte comme ayant de la marge.
+
+Le **Why this model** de la tâche dit quel modèle fait la revue et nomme celui qui a été écarté.
+
+Pour choisir vous-même le modèle, dites-le à votre second :
+
+- « Fais la revue de mes changements avec » et le nom du modèle : votre second le garde comme une consigne permanente pour les revues suivantes, utilisée tant que ce modèle peut prendre la revue.
+- « Déplace » la clé d’une revue « vers » un modèle : votre second déplace cette revue en cours.
 
 ## Demander avant de fusionner {#asking-before-merging}
 
