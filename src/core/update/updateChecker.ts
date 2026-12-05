@@ -645,6 +645,11 @@ export function openedOnSwitch(argv: readonly string[]): boolean {
   );
 }
 
+/** True for self-built fork versions such as `0.8.15-fork.2`. */
+export function isForkVersion(version: string): boolean {
+  return /-fork(\.|$)/.test(version);
+}
+
 /**
  * The update checker for the app installed on this computer: its version,
  * the installer's channel marker in its own data root and, on Linux, the
@@ -685,17 +690,25 @@ export function createInstalledUpdateChecker(
       openExternal: options.openExternal,
     });
   const installation = options.macDriver?.installation;
+  // A fork build (`-fork.N`, FORK.md) is updated by hand: an upstream
+  // release never installs over it.
+  const fork = isForkVersion(currentVersion);
   const cannotUpdate =
-    installation?.kind === "unknown" ? UPDATE_PROBLEMS.unknownInstallation : null;
+    installation?.kind === "unknown"
+      ? UPDATE_PROBLEMS.unknownInstallation
+      : fork
+        ? "Fork builds are updated by hand." // i18n-exempt: fork-only, said only by a refused install
+        : null;
   if (cannotUpdate) {
+    const channel = resolveUpdateChannel(app.userDataDir, currentVersion);
     const status: UpdateStatus = {
       currentVersion,
-      channel: resolveUpdateChannel(app.userDataDir, currentVersion),
+      channel,
       latestVersion: null,
       updateAvailable: false,
       releaseUrl: releaseSource.releasesUrl,
       upgradeCommand: "",
-      problem: cannotUpdate,
+      ...(fork ? { notice: UPDATE_NOTICES.latest(channel) } : { problem: cannotUpdate }),
     };
     return {
       getStatus: async () => status,
@@ -705,7 +718,7 @@ export function createInstalledUpdateChecker(
       },
       install: async () => ({ ok: false, problem: cannotUpdate }),
       // A copy whose installation is unconfirmed does not replace itself; its own words say why.
-      follow: async () => cannotFollow("installation", cannotUpdate),
+      follow: async () => cannotFollow("installation", fork ? undefined : cannotUpdate),
     };
   }
   const saving = createUpdateSaving(options.work);
