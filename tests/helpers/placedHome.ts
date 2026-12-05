@@ -294,17 +294,18 @@ export function startPlacedHome(options: {
   const latestModels = () =>
     routing && { generatedAt: new Date(now()).toISOString(), models: routing.catalog };
   // The slot record over this Mac's own models and each computer's models
-  // this Mac's catalog does not list, as `createServices` keeps it.
+  // of a provider the catalog does not list or no account here serves, as
+  // `createServices` keeps it.
   const slots = routing
     ? new ModelSlots({
         settings,
-        accounts: () => [
-          ...homeAccounts(routing.available),
-          ...computerBoardModels(
-            signIns.view(),
-            new Set(routing.catalog.map((model) => servedProviderOf(model.provider))),
-          ),
-        ],
+        accounts: () => {
+          const home = homeAccounts(routing.available);
+          const catalogProviders = new Set(
+            routing.catalog.map((model) => servedProviderOf(model.provider)),
+          );
+          return [...home, ...computerBoardModels(signIns.view(), catalogProviders, home)];
+        },
         quotaModels: latestModels,
       })
     : undefined;

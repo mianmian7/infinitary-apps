@@ -595,6 +595,39 @@ it("carries the executing computer's backend reasoning choices without inventing
       },
     ],
     new Set(),
+    [],
   );
   expect(rows[0]?.models[0]?.reasoningCapabilities).toEqual(capabilities);
+});
+
+it("lists a subscription signed in only on another computer, and leaves one this Mac serves to this Mac", () => {
+  const claudeThere = {
+    deviceId: "there",
+    name: "Linux worker",
+    onThisMac: false,
+    reach: "in-reach" as const,
+    user: "captain",
+    signIns: {
+      accounts: [account("pro", "anthropic-claude")],
+      providers: [],
+      quota: null,
+      served: [
+        { accountId: "pro", models: [{ provider: "anthropic-claude", id: "claude-opus-5-5" }] },
+      ],
+    },
+  };
+  // This Mac's catalog lists every provider, signed in or not.
+  const catalog = new Set(CATALOG.map((model) => model.provider));
+  const listed = (home: Parameters<typeof computerBoardModels>[2], providers = catalog) =>
+    computerBoardModels([claudeThere], providers, home).flatMap((row) =>
+      row.models.map((model) => `${row.accountId} ${model.provider}/${model.id}`),
+    );
+  const here = (provider: string) => [{ providerId: provider, models: [] }];
+
+  expect(listed(here("openai-codex"))).toEqual(["there:pro anthropic-claude/claude-opus-5-5"]);
+  expect(listed(here("anthropic-claude"))).toEqual([]);
+  // A provider the catalog does not list stays listed from there, as before.
+  expect(listed(here("anthropic-claude"), new Set())).toEqual([
+    "there:pro anthropic-claude/claude-opus-5-5",
+  ]);
 });

@@ -70,12 +70,15 @@ export type PoolChoice = {
 /**
  * Models a computer serves that this Mac's board should list, tagged with
  * that computer: its checked custom models, and models of a provider this
- * Mac's catalog does not list. Slot keys stay provider/id, so a custom id
- * minted there never collides with one minted here.
+ * Mac's catalog does not list or no account on this Mac serves, so a
+ * subscription signed in only there still gets its slots. Slot keys stay
+ * provider/id, so a custom id minted there never collides with one minted
+ * here.
  */
 export function computerBoardModels(
   devices: readonly DeviceSignIns[],
   catalogProviders: ReadonlySet<string>,
+  home: readonly { providerId: string; models: readonly { provider: string }[] }[],
 ): {
   accountId: string;
   accountLabel: string;
@@ -100,6 +103,9 @@ export function computerBoardModels(
       reasoningCapabilities?: ReasoningCapabilities;
     }[];
   }[] = [];
+  const servedHere = new Set(
+    home.flatMap((row) => [row.providerId, ...row.models.map((model) => model.provider)]),
+  );
   for (const device of devices) {
     const signIns = device.signIns;
     if (!signIns) continue;
@@ -130,7 +136,9 @@ export function computerBoardModels(
       const account = signIns.accounts.find((row) => row.id === served.accountId);
       if (!account || isCustomApiProvider(account.providerId)) continue;
       const models = served.models
-        .filter((model) => !catalogProviders.has(model.provider))
+        .filter(
+          (model) => !(catalogProviders.has(model.provider) && servedHere.has(model.provider)),
+        )
         .map((model) => {
           const { speeds, speedsUntil, ...rest } = model;
           return {
