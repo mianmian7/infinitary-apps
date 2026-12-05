@@ -26,7 +26,6 @@ export function startHomeClaudeCards({
   saidSignIns,
   selectors,
   accountOf,
-  projectOf,
   ticker,
   broadcastEvent,
 }: {
@@ -39,7 +38,6 @@ export function startHomeClaudeCards({
   saidSignIns: ThereDeps["saidSignIns"];
   selectors: ThereDeps["selectors"];
   accountOf: ThereDeps["accountOf"];
-  projectOf: ThereDeps["projectOf"];
   ticker: HereDeps["ticker"] & ThereDeps["ticker"];
   broadcastEvent: (event: FmEvent) => void;
 }) {
@@ -73,7 +71,7 @@ export function startHomeClaudeCards({
     tasks,
     accountOf,
     servedModel,
-    projectOf,
+    projectOf: (taskId) => accounts.projectOf(taskId),
     switchAccount: (taskId, key, ranOut) => supervisor.moves.switchAccount(taskId, key, ranOut),
     couldNotMove,
     cards: supervisor.cards.hostCards,

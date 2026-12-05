@@ -1269,7 +1269,6 @@ export async function createServices(
     saidSignIns: (deviceId) => deviceSignIns.lastSaid(deviceId),
     selectors: () => homeRouting.selectors,
     accountOf: (deviceId, taskId) => placed.accountOf(deviceId, taskId),
-    projectOf: (taskId) => accounts.projectOf(taskId),
     ticker,
     broadcastEvent,
   });
