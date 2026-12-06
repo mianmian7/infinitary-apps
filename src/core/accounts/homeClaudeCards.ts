@@ -24,6 +24,7 @@ export function startHomeClaudeCards({
   supervisor,
   ticker,
   broadcastEvent,
+  offerMoveToOwnFolderThere,
 }: {
   computerIds: Deps["computerIds"];
   computers: Deps["computers"];
@@ -34,6 +35,7 @@ export function startHomeClaudeCards({
   supervisor: Pick<CrewSupervisor, "moves" | "cards">;
   ticker: Deps["ticker"];
   broadcastEvent: (event: FmEvent) => void;
+  offerMoveToOwnFolderThere?: boolean;
 }) {
   const cards = startClaudeAccountCards({
     computerIds,
@@ -58,6 +60,7 @@ export function startHomeClaudeCards({
     cards: supervisor.cards.hostCards,
     ticker,
     readFacts: (read) => tasks.readProjection(read),
+    ...(offerMoveToOwnFolderThere === undefined ? {} : { offerMoveToOwnFolderThere }),
   });
   tasks.onChange(cards.tasksChanged);
   return cards;

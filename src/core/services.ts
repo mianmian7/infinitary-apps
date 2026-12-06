@@ -123,7 +123,7 @@ import { TaskService } from "./tasks/taskService";
 import { WorkPresentation } from "./tasks/workPresentation";
 import { createAppTelemetry } from "./telemetry";
 import { DEV_STARTER_SETTING, readStarterSession } from "./update/devStarter";
-import { createInstalledUpdateChecker } from "./update/updateChecker";
+import { createInstalledUpdateChecker, isForkVersion } from "./update/updateChecker";
 import { crewWorkFor } from "./update/updateWork";
 import { usageReportRoutes } from "./usageReport/usageConnection";
 import { adoptBundledGit } from "./workspace/bundledGit";
@@ -1324,6 +1324,7 @@ export async function createServices(
     supervisor,
     ticker,
     broadcastEvent,
+    offerMoveToOwnFolderThere: !isForkVersion(host.app.version),
   });
   const syncClaudeCards = claudeCards.sync;
   // The sign-in-again card, only from proof, on every computer (needsReauth.ts).

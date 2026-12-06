@@ -99,6 +99,8 @@ export function startClaudeAccountCards(deps: {
    * (`TaskService.readProjection`); absent, each read goes to its store.
    */
   readFacts?: <T>(read: () => T) => T;
+  /** When false, leave remote terminal-reused Claude logins alone without raising the own-folder card. */
+  offerMoveToOwnFolderThere?: boolean;
 }): {
   sync: () => void;
   signInEnded: (accountKey: string) => void;
@@ -130,7 +132,9 @@ export function startClaudeAccountCards(deps: {
         return place ? wordedPlace(place).where : undefined;
       },
       organization: (key) => account(key)?.organization,
-      onTerminalLogin: (key) => account(key)?.onTerminalLogin === true,
+      onTerminalLogin: (key) =>
+        (computer === null || deps.offerMoveToOwnFolderThere !== false) &&
+        account(key)?.onTerminalLogin === true,
       onAccess: (key) => account(key)?.onAccess === true,
       spent: (key) => account(key)?.spent === true,
       waitingOn: (key) =>

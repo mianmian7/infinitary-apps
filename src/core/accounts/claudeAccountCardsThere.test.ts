@@ -34,7 +34,7 @@ function claude(id: string, extra: Partial<AccountView> = {}): AccountView {
 }
 
 /** The Mac mini's accounts as it last said them, and its started tasks each waiting on one. */
-function world(accounts: AccountView[]) {
+function world(accounts: AccountView[], options: { offerMoveToOwnFolderThere?: boolean } = {}) {
   const state = {
     signIns: { providers: [], accounts, quota: null } as ComputerSignIns | null,
     listed: true,
@@ -92,6 +92,9 @@ function world(accounts: AccountView[]) {
         return () => {};
       },
     },
+    ...(options.offerMoveToOwnFolderThere === undefined
+      ? {}
+      : { offerMoveToOwnFolderThere: options.offerMoveToOwnFolderThere }),
   });
   return { state, cards: { sync: () => tick(), signInEnded: host.signInEnded } };
 }
@@ -168,6 +171,14 @@ describe("the card asking an older Claude account on a computer to sign in once 
       claude("org", { claudeLogin: "terminal", access: "organization" }),
       claude("off", { claudeLogin: "terminal", enabled: false }),
     ]);
+    cards.sync();
+    expect(state.up.size).toBe(0);
+  });
+
+  it("leaves a remote terminal login alone when own-folder cards there are turned off", () => {
+    const { state, cards } = world([claude("alex", { claudeLogin: "terminal" })], {
+      offerMoveToOwnFolderThere: false,
+    });
     cards.sync();
     expect(state.up.size).toBe(0);
   });
